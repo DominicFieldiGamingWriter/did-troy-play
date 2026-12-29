@@ -13,6 +13,7 @@ import {
 } from "../../lib/schedule-copy";
 import { troyBreadcrumbJsonLd, troyFaqJsonLd } from "../../lib/json-ld";
 import { troyPageMetadata } from "../../lib/page-metadata";
+import { TROY_SCHEDULE_OG_IMAGE, absoluteUrl } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,20 +22,33 @@ const TITLE = "Troy Parrott Next Match & Schedule | Did Troy Play?";
 const DESCRIPTION =
   "See when Troy Parrott plays next for Real Betis and Ireland, with kick-off times in Irish time and where to watch live in the Republic of Ireland.";
 
+const scheduleMetadata = troyPageMetadata({
+  title: TITLE,
+  description: DESCRIPTION,
+  path: "/schedule"
+});
+
 export const metadata: Metadata = {
-  ...troyPageMetadata({
-    title: TITLE,
-    description: DESCRIPTION,
-    path: "/schedule"
-  }),
+  ...scheduleMetadata,
   title: { absolute: TITLE },
   robots: { index: true, follow: true },
   alternates: { canonical: "https://didtroyplay.com/schedule" },
   openGraph: {
-    ...troyPageMetadata({ title: TITLE, description: DESCRIPTION, path: "/schedule" }).openGraph,
+    ...scheduleMetadata.openGraph,
     locale: "en_IE",
     url: "https://didtroyplay.com/schedule",
-    images: [{ url: "https://didtroyplay.com/og-troy.jpg", width: 1200, height: 630, alt: "Did Troy Parrott play?" }]
+    images: [{
+      url: absoluteUrl(TROY_SCHEDULE_OG_IMAGE.url),
+      width: TROY_SCHEDULE_OG_IMAGE.width,
+      height: TROY_SCHEDULE_OG_IMAGE.height,
+      alt: TROY_SCHEDULE_OG_IMAGE.alt
+    }]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [absoluteUrl(TROY_SCHEDULE_OG_IMAGE.url)]
   }
 };
 

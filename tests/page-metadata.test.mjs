@@ -10,6 +10,31 @@ const matchPageSource = readFileSync(new URL("../app/matches/[slug]/page.tsx", i
 const layoutSource = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
 const faqPageSource = readFileSync(new URL("../app/faq/page.tsx", import.meta.url), "utf8");
 const faqSource = readFileSync(new URL("../lib/faq.ts", import.meta.url), "utf8");
+const schedulePageSource = readFileSync(new URL("../app/schedule/page.tsx", import.meta.url), "utf8");
+const matchesPageSource = readFileSync(new URL("../app/matches/page.tsx", import.meta.url), "utf8");
+const statsPageSource = readFileSync(new URL("../app/stats/page.tsx", import.meta.url), "utf8");
+const aboutPageSource = readFileSync(new URL("../app/about/page.tsx", import.meta.url), "utf8");
+const privacyPageSource = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
+
+function jpegSize(buf) {
+  let i = 2;
+  while (i < buf.length - 8) {
+    if (buf[i] !== 0xff) {
+      i += 1;
+      continue;
+    }
+    const marker = buf[i + 1];
+    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
 
 test("hub pages use the approved absolute document titles", () => {
   assert.match(metadataSource, /title: "Troy Parrott Matches: Betis & Ireland \| Did Troy Play\?"/);
@@ -39,10 +64,34 @@ test("Open Graph and Twitter cards always use the happy Troy share image", () =>
   assert.match(seoSource, /url: "\/og-troy\.jpg"/);
   assert.doesNotMatch(seoSource, /og-troy-serious/);
   assert.match(metadataSource, /const image = TROY_OG_IMAGE;/);
-  assert.doesNotMatch(metadataSource, /TROY_OG_IMAGE_SERIOUS|og-troy-serious/);
+  assert.doesNotMatch(metadataSource, /TROY_OG_IMAGE_SERIOUS|og-troy-serious|og-schedule/);
   assert.match(homeSource, /images: \[TROY_OG_IMAGE\]/);
   assert.match(homeSource, /images: \[TROY_OG_IMAGE\.url\]/);
-  assert.doesNotMatch(homeSource, /og-troy-serious|serious/);
+  assert.doesNotMatch(homeSource, /og-troy-serious|serious|og-schedule/);
   assert.match(layoutSource, /images: \[TROY_OG_IMAGE\]/);
-  assert.doesNotMatch(layoutSource, /og-troy-serious/);
+  assert.doesNotMatch(layoutSource, /og-troy-serious|og-schedule/);
+  for (const source of [matchesPageSource, statsPageSource, faqPageSource, aboutPageSource, privacyPageSource, matchPageSource]) {
+    assert.doesNotMatch(source, /og-schedule/);
+  }
+});
+
+test("schedule page uses the dedicated 1200x630 Open Graph and Twitter share image", () => {
+  const og = readFileSync(new URL("../public/og-schedule.jpg", import.meta.url));
+  const defaultOg = readFileSync(new URL("../public/og-troy.jpg", import.meta.url));
+  assert.equal(og[0], 0xff);
+  assert.equal(og[1], 0xd8);
+  assert.deepEqual(jpegSize(og), { width: 1200, height: 630 });
+  assert.equal(og.equals(defaultOg), false);
+  assert.match(seoSource, /url: "\/og-schedule\.jpg"/);
+  assert.match(seoSource, /width: 1200/);
+  assert.match(seoSource, /height: 630/);
+  assert.match(seoSource, /Where to watch Troy Parrott in Ireland: 2026\/27 schedule and Irish TV guide/);
+  assert.match(schedulePageSource, /TROY_SCHEDULE_OG_IMAGE/);
+  assert.match(schedulePageSource, /absoluteUrl\(TROY_SCHEDULE_OG_IMAGE\.url\)/);
+  assert.match(schedulePageSource, /width: TROY_SCHEDULE_OG_IMAGE\.width/);
+  assert.match(schedulePageSource, /height: TROY_SCHEDULE_OG_IMAGE\.height/);
+  assert.match(schedulePageSource, /alt: TROY_SCHEDULE_OG_IMAGE\.alt/);
+  assert.match(schedulePageSource, /card: "summary_large_image"/);
+  assert.match(schedulePageSource, /images: \[absoluteUrl\(TROY_SCHEDULE_OG_IMAGE\.url\)\]/);
+  assert.doesNotMatch(schedulePageSource, /og-troy\.jpg/);
 });
