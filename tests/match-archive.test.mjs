@@ -250,6 +250,14 @@ test("excludes club friendlies and preseason games while keeping official and Ir
     tracked_team_type: "club",
     date: "2026-08-08T18:00:00Z"
   }), true);
+  assert.equal(isPublishableFixture({
+    home_team: "AZ Alkmaar",
+    away_team: "Excelsior",
+    tracked_team_name: "AZ Alkmaar",
+    tracked_team_type: "club",
+    event_date: "2026-12-19T15:30:00Z",
+    league_id: 10
+  }), false);
   assert.equal(isPublishableMatch({
     id: 1,
     slug: "ireland-friendly",
