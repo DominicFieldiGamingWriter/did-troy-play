@@ -12,3 +12,7 @@ export function isCurrentFooterPage(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+export function footerNavLinks(pathname: string) {
+  return FOOTER_LINKS.filter((link) => link.href === "/" || !isCurrentFooterPage(pathname, link.href));
+}

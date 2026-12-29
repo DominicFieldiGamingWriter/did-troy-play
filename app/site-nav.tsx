@@ -2,7 +2,6 @@ import Link from "next/link";
 import styles from "./seo-pages.module.css";
 
 const LINKS = [
-  { href: "/", label: "Home" },
   { href: "/matches", label: "Matches" },
   { href: "/schedule", label: "Schedule" },
   { href: "/stats", label: "Season" },
