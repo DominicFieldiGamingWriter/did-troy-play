@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FOOTER_LINKS, isCurrentFooterPage } from "../lib/footer-nav.ts";
+import { FOOTER_LINKS, footerNavLinks, isCurrentFooterPage } from "../lib/footer-nav.ts";
 
 const footerSource = readFileSync(new URL("../app/site-footer.tsx", import.meta.url), "utf8");
+const footerNavSource = readFileSync(new URL("../app/footer-nav.tsx", import.meta.url), "utf8");
 const innerPageSource = readFileSync(new URL("../app/inner-page.tsx", import.meta.url), "utf8");
 const homeSource = readFileSync(new URL("../app/troy-play-page.tsx", import.meta.url), "utf8");
 const navSource = readFileSync(new URL("../app/site-nav.tsx", import.meta.url), "utf8");
@@ -22,8 +23,10 @@ test("footer links match the site routes and omit the current page", () => {
     ]
   );
   for (const link of FOOTER_LINKS) {
+    if (link.href === "/") continue;
     assert.match(navSource, new RegExp(`href: "${link.href}", label: "${link.label}"`));
   }
+  assert.doesNotMatch(navSource, /href: "\/", label: "Home"/);
   assert.doesNotMatch(navSource, /Season stats|About Troy/);
   assert.doesNotMatch(
     readFileSync(new URL("../lib/footer-nav.ts", import.meta.url), "utf8"),
@@ -42,11 +45,29 @@ test("footer links match the site routes and omit the current page", () => {
   assert.equal(isCurrentFooterPage("/schedule", "/schedule"), true);
   assert.equal(isCurrentFooterPage("/about", "/privacy"), false);
 
-  const homepageFooter = FOOTER_LINKS.filter((link) => !isCurrentFooterPage("/", link.href));
-  assert.equal(homepageFooter.some((link) => link.href === "/"), false);
-  const aboutFooter = FOOTER_LINKS.filter((link) => !isCurrentFooterPage("/about", link.href));
+  const homepageFooter = footerNavLinks("/");
+  assert.equal(homepageFooter[0]?.href, "/");
+  assert.equal(homepageFooter[0]?.label, "Home");
+  assert.equal(homepageFooter.some((link) => link.href === "/"), true);
+
+  const aboutFooter = footerNavLinks("/about");
   assert.equal(aboutFooter[0]?.href, "/");
   assert.equal(aboutFooter[0]?.label, "Home");
+  assert.equal(aboutFooter.some((link) => link.href === "/about"), false);
+
+  const matchesFooter = footerNavLinks("/matches");
+  assert.equal(matchesFooter.some((link) => link.href === "/"), true);
+  assert.equal(matchesFooter.some((link) => link.href === "/matches"), false);
+
+  const matchDetailFooter = footerNavLinks("/matches/2026-12-21-athletic-club-vs-real-betis-215680");
+  assert.equal(matchDetailFooter.some((link) => link.href === "/"), true);
+  assert.equal(matchDetailFooter.some((link) => link.href === "/matches"), false);
+
+  const statsFooter = footerNavLinks("/stats");
+  assert.equal(statsFooter.some((link) => link.href === "/"), true);
+  assert.equal(statsFooter.some((link) => link.href === "/stats"), false);
+
+  assert.match(footerNavSource, /window\.scrollTo\(\{ top: 0, left: 0 \}\)/);
 });
 
 test("every page footer places navigation links below the copyright", () => {
