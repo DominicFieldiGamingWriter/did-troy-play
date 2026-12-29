@@ -1710,8 +1710,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
           )}
 
           <section className={styles.panel}>
-            <p className={styles.playerOddsKicker}>{t("playerSpecials")}</p>
-            <h2 className={`${styles.panelHeading} ${styles.playerOddsHeading}`}>{t("nextMatchPlayerOdds")}</h2>
+            <h2 className={styles.panelHeading}>{t("nextMatchPlayerOdds")}</h2>
             <div className={styles.playerOddsSubtitle}>{playerOddsSubtitle}</div>
             <div className={styles.playerOddsGrid}>
               <PlayerOddsTile
