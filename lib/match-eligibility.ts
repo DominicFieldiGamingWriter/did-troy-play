@@ -70,7 +70,14 @@ function fixtureLooksFriendly(fixture: any): boolean {
 }
 
 function fixtureKickoff(input: { kickoff?: string; fixture?: any }): string {
-  return text(input.kickoff) || text(input.fixture?.kickoff_at ?? input.fixture?.kickoff ?? input.fixture?.date ?? input.fixture?.time?.kickoff_at);
+  return text(input.kickoff) || text(
+    input.fixture?.kickoff_at ??
+    input.fixture?.kickoff ??
+    input.fixture?.event_date ??
+    input.fixture?.date ??
+    input.fixture?.time?.kickoff_at ??
+    input.fixture?.time?.start_time
+  );
 }
 
 export function isSeniorInternationalMatch(input: {

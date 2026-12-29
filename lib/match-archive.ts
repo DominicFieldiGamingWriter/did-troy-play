@@ -328,7 +328,10 @@ export async function backfillSeasonMatchArchive(
 
   const additions: MatchRecord[] = [];
   const skipped: number[] = [];
-  for (const item of pending.slice(0, batchSize)) {
+  let attempted = 0;
+  for (const item of pending) {
+    if (additions.length >= batchSize) break;
+    attempted += 1;
     try {
       const record = await enrichFixture(item.fixture, playerId, item.source);
       if (isIndexableMatch(record) && isPublishableMatch(record)) {
@@ -352,7 +355,7 @@ export async function backfillSeasonMatchArchive(
   return {
     matches,
     processed: additions.length,
-    remaining: Math.max(0, pending.length - Math.min(batchSize, pending.length)),
+    remaining: Math.max(0, pending.length - attempted),
     pending: pending.length,
     skipped,
     seasonStart,
