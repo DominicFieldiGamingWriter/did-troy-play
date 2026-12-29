@@ -1940,7 +1940,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
 
             <div className={styles.upcomingScheduleFooter}>
               <Link className={styles.upcomingScheduleCta} href="/schedule">
-                Full schedule & Irish TV guide →
+                All of Troy's fixtures & where to watch on Irish TV →
               </Link>
             </div>
           </section>
