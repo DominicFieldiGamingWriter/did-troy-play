@@ -1732,7 +1732,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               />
             </div>
             <div className={styles.playerOddsFooter}>
-              <p className={styles.playerOddsFootnote}>{t("aggregatedDecimalOdds")}</p>
               <a
                 className={styles.playerOddsCta}
                 href={TROY_AFFILIATE_URL ?? undefined}

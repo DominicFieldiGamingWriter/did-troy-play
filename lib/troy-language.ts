@@ -81,7 +81,6 @@ export const troyTranslations: Record<LanguageCode, Dictionary> = {
     playerOddsAnytimeGoalscorer: "Anytime goalscorer",
     playerOddsToBeBooked: "To be booked",
     playerOddsToAssist: "To assist",
-    aggregatedDecimalOdds: "Aggregated decimal odds",
     betOnTroyPlayerMarkets: "Bet on Troy player markets →",
     playerOddsUnavailable: "N/A",
     scored: "SCORED",
