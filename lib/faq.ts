@@ -14,11 +14,6 @@ export function troyFaqItems() {
       question: "Does the site cover Ireland matches?",
       answer:
         "Yes. When the latest confirmed match is for the Republic of Ireland, the homepage and match page show that appearance alongside Real Betis fixtures."
-    },
-    {
-      question: "Where does the match data come from?",
-      answer:
-        "Match data comes from the BSD football API and is cached in Supabase so the site can show the latest result, line-ups and player statistics."
     }
   ];
 }

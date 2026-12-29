@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { TROY_OG_IMAGE, TROY_OG_IMAGE_SERIOUS, TROY_SITE_NAME, absoluteUrl, getTroySiteUrl } from "./seo";
+import { TROY_OG_IMAGE, TROY_SITE_NAME, absoluteUrl, getTroySiteUrl } from "./seo";
 
 export function troyPageMetadata({
   title,
   description,
-  path,
-  played
+  path
 }: {
   title: string;
   description: string;
@@ -13,7 +12,7 @@ export function troyPageMetadata({
   played?: boolean;
 }): Metadata {
   const siteUrl = getTroySiteUrl();
-  const image = played === false ? TROY_OG_IMAGE_SERIOUS : TROY_OG_IMAGE;
+  const image = TROY_OG_IMAGE;
   return {
     metadataBase: new URL(siteUrl),
     title,
