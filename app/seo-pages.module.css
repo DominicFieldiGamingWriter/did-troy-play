@@ -9,6 +9,7 @@
 .navItem {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
 }
 .navSep {
   margin: 0 8px;

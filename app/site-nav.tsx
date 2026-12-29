@@ -15,12 +15,12 @@ export default function SiteNav() {
     <nav className={styles.nav} aria-label="Site sections">
       {LINKS.map((link, index) => (
         <span className={styles.navItem} key={link.href}>
-          {index > 0 ? (
+          <Link href={link.href}>{link.label}</Link>
+          {index < LINKS.length - 1 ? (
             <span className={styles.navSep} aria-hidden="true">
               ·
             </span>
           ) : null}
-          <Link href={link.href}>{link.label}</Link>
         </span>
       ))}
     </nav>
