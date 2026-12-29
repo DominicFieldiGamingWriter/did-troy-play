@@ -1710,8 +1710,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
           )}
 
           <section className={styles.panel}>
-            <p className={styles.playerOddsKicker}>{t("playerSpecials")}</p>
-            <h2 className={`${styles.panelHeading} ${styles.playerOddsHeading}`}>{t("nextMatchPlayerOdds")}</h2>
+            <h2 className={styles.panelHeading}>{t("nextMatchPlayerOdds")}</h2>
             <div className={styles.playerOddsSubtitle}>{playerOddsSubtitle}</div>
             <div className={styles.playerOddsGrid}>
               <PlayerOddsTile
@@ -1732,7 +1731,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               />
             </div>
             <div className={styles.playerOddsFooter}>
-              <p className={styles.playerOddsFootnote}>{t("aggregatedDecimalOdds")}</p>
               <a
                 className={styles.playerOddsCta}
                 href={TROY_AFFILIATE_URL ?? undefined}

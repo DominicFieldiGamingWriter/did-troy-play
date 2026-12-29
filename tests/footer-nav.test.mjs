@@ -10,19 +10,43 @@ const navSource = readFileSync(new URL("../app/site-nav.tsx", import.meta.url), 
 
 test("footer links match the site routes and omit the current page", () => {
   assert.deepEqual(
-    FOOTER_LINKS.map((link) => link.href),
-    ["/", "/matches", "/schedule", "/stats", "/faq", "/about", "/privacy"]
+    FOOTER_LINKS.map((link) => [link.href, link.label]),
+    [
+      ["/", "Home"],
+      ["/matches", "Matches"],
+      ["/schedule", "Schedule"],
+      ["/stats", "Season"],
+      ["/faq", "FAQ"],
+      ["/about", "About"],
+      ["/privacy", "Privacy"]
+    ]
   );
   for (const link of FOOTER_LINKS) {
     assert.match(navSource, new RegExp(`href: "${link.href}", label: "${link.label}"`));
   }
+  assert.doesNotMatch(navSource, /Season stats|About Troy/);
+  assert.doesNotMatch(
+    readFileSync(new URL("../lib/footer-nav.ts", import.meta.url), "utf8"),
+    /Season stats|About Troy/
+  );
 
   assert.equal(isCurrentFooterPage("/", "/"), true);
   assert.equal(isCurrentFooterPage("/matches", "/"), false);
+  assert.equal(isCurrentFooterPage("/stats", "/"), false);
+  assert.equal(isCurrentFooterPage("/about", "/"), false);
+  assert.equal(isCurrentFooterPage("/privacy", "/"), false);
+  assert.equal(isCurrentFooterPage("/schedule", "/"), false);
+  assert.equal(isCurrentFooterPage("/faq", "/"), false);
   assert.equal(isCurrentFooterPage("/matches", "/matches"), true);
   assert.equal(isCurrentFooterPage("/matches/2026-12-21-athletic-club-vs-real-betis-215680", "/matches"), true);
   assert.equal(isCurrentFooterPage("/schedule", "/schedule"), true);
   assert.equal(isCurrentFooterPage("/about", "/privacy"), false);
+
+  const homepageFooter = FOOTER_LINKS.filter((link) => !isCurrentFooterPage("/", link.href));
+  assert.equal(homepageFooter.some((link) => link.href === "/"), false);
+  const aboutFooter = FOOTER_LINKS.filter((link) => !isCurrentFooterPage("/about", link.href));
+  assert.equal(aboutFooter[0]?.href, "/");
+  assert.equal(aboutFooter[0]?.label, "Home");
 });
 
 test("every page footer places navigation links below the copyright", () => {

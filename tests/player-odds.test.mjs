@@ -52,21 +52,23 @@ test("keeps all four markets and uses N/A when odds are missing", () => {
 });
 
 test("homepage player odds card copy and next-match market cleanup stay in place", () => {
-  assert.equal(getTroyTranslation("en-uk", "playerSpecials"), "Player Specials");
-  assert.equal(getTroyTranslation("en-uk", "nextMatchPlayerOdds"), "Next-Match Player Odds");
+  assert.equal(getTroyTranslation("en-uk", "nextMatchPlayerOdds"), "Next Match – Player Specials");
   assert.equal(getTroyTranslation("en-uk", "playerOddsFirstGoalscorer"), "First goalscorer");
   assert.equal(getTroyTranslation("en-uk", "playerOddsAnytimeGoalscorer"), "Anytime goalscorer");
   assert.equal(getTroyTranslation("en-uk", "playerOddsToBeBooked"), "To be booked");
   assert.equal(getTroyTranslation("en-uk", "playerOddsToAssist"), "To assist");
-  assert.equal(getTroyTranslation("en-uk", "aggregatedDecimalOdds"), "Aggregated decimal odds");
   assert.equal(getTroyTranslation("en-uk", "betOnTroyPlayerMarkets"), "Bet on Troy player markets →");
   assert.equal(getTroyTranslation("en-uk", "playerOddsUnavailable"), "N/A");
 
   assert.match(homeSource, /player_status\?\.player_odds/);
   assert.match(homeSource, /parsePlayerOdds/);
   assert.match(homeSource, /nextMatchPlayerOdds/);
+  assert.match(homeSource, /playerOddsSubtitle/);
   assert.match(homeSource, /betOnTroyPlayerMarkets/);
   assert.match(homeSource, /playerOddsGrid/);
+  assert.match(homeSource, /playerOddsFooter/);
+  assert.doesNotMatch(homeSource, /playerSpecials|playerOddsKicker|Player Specials/);
+  assert.doesNotMatch(homeSource, /aggregatedDecimalOdds|playerOddsFootnote|Aggregated decimal odds/);
   assert.doesNotMatch(homeSource, /marketAsianHandicap|marketDrawNoBet|hasAnyAsianHandicap|hasAnyDrawNoBet/);
   assert.doesNotMatch(homeSource, /Hidden automatically/);
 });
