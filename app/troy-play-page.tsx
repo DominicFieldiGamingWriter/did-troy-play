@@ -8,6 +8,8 @@ import styles from "./mockup/mockup.module.css";
 import { filterUpcomingFixtures, groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
+import { fixtureFromMatchRecord, isPublishableFixture } from "../lib/match-eligibility";
+import { getTroyMatches } from "../lib/match-catalog";
 
 const TROY_AFFILIATE_URL: string | null = "https://bw-prm.com/generic-sport/?s1=didtroyplay&s2=troy-bet-button&p=%2Fregistration%2F&id=3uJD";
 const ODDS_AFFILIATE_URL: string | null = TROY_AFFILIATE_URL;
@@ -130,7 +132,15 @@ export async function getTroyShareMetadata(): Promise<{
     console.error("Troy social metadata lookup failed:", error);
   }
 
-  const fixture = data?.last_fixture ?? null;
+  let fixture = isPublishableFixture(data?.last_fixture) ? data.last_fixture : null;
+  if (!fixture) {
+    try {
+      const published = await getTroyMatches();
+      fixture = published[0] ? fixtureFromMatchRecord(published[0]) : null;
+    } catch (error) {
+      console.error("Troy social metadata fallback lookup failed:", error);
+    }
+  }
   const latestStatus =
     fixture?.player_status ??
     data?.player_status?.latest_match ??
@@ -1029,19 +1039,23 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   const monitoredLiveFixture = postMatchRefreshState?.active === true && postMatchRefreshState?.fixture &&
     isSameFixtureInstance(postMatchRefreshState.fixture, Number(postMatchRefreshState.fixture_id), postMatchRefreshState.kickoff_at)
     ? postMatchRefreshState.fixture : null;
-  const liveFixture = storedLiveFixtureIsFresh ? storedLiveFixture : monitoredLiveFixture;
+  const candidateLiveFixture = storedLiveFixtureIsFresh ? storedLiveFixture : monitoredLiveFixture;
+  const liveFixture = isPublishableFixture(candidateLiveFixture) ? candidateLiveFixture : null;
   const awaitingFullTimeResult = postMatchRefreshState?.active === true &&
     (postMatchRefreshState?.lifecycle_state === "awaiting_final" || !storedLiveFixtureIsFresh);
 
-  const lastFixture =
-    data.last_fixture ??
-    null;
+  const publishedMatches = await getTroyMatches();
+  const lastFixture = isPublishableFixture(data.last_fixture)
+    ? data.last_fixture
+    : publishedMatches[0]
+      ? fixtureFromMatchRecord(publishedMatches[0])
+      : null;
 
   const storedFixtures =
     Array.isArray(
       data.next_fixtures
     )
-      ? data.next_fixtures
+      ? data.next_fixtures.filter((fixture: any) => isPublishableFixture(fixture))
       : [];
 
   const activeLiveFixtureId = Number(liveFixture?.id ?? liveFixture?.event_id);

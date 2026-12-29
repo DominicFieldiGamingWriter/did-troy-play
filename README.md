@@ -37,6 +37,8 @@ FACEBOOK_PAGE_ACCESS_TOKEN=
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are referenced by an unused admin helper and are not required for the current site.
 
+Club friendlies, preseason games and exhibition matches are excluded from the archive, match list, stats and sitemap. Senior international matches, including Ireland friendlies, stay published. Old club-friendly match URLs 301 to `/matches`.
+
 Season match pages are stored in `public.troy_match_archive`. Run the single script `supabase/setup-troy-archive.sql` in the Troy Supabase SQL editor after replacing `__WRITER_TOKEN_SHA256__` with the SHA-256 hex digest of `TROY_ARCHIVE_WRITER_TOKEN`. The secured backfill route is `GET /api/match-archive-backfill`. It accepts `Authorization: Bearer $TROY_ARCHIVE_WRITER_TOKEN`, or `CRON_SECRET` / `SUPABASE_CRON_SECRET` when those are set. After deploy, the GitHub Action `.github/workflows/match-archive-backfill.yml` runs the backfill when `TROY_ARCHIVE_WRITER_TOKEN` is also stored as a GitHub Actions secret. If that secret is absent, production continues the archive from page traffic using the Vercel writer token.
 
 Never commit API keys, Supabase keys or publish secrets.

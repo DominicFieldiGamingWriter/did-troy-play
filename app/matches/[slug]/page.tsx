@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import InnerPage from "../../inner-page";
 import styles from "../../seo-pages.module.css";
-import { getTroyMatch } from "../../../lib/match-catalog";
+import { getTroyMatchLookup } from "../../../lib/match-catalog";
 import { buildMatchSummary, formatMatchDate, isIndexableMatch, scoreLabel } from "../../../lib/match-record";
 import { matchPageUrl, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
 import { troyPageMetadata } from "../../../lib/page-metadata";
@@ -15,7 +15,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const match = await getTroyMatch(slug);
+  const { match, excludedClubFriendly } = await getTroyMatchLookup(slug);
+  if (excludedClubFriendly) permanentRedirect("/matches");
   if (!isIndexableMatch(match)) {
     return { title: "Match not found | Did Troy Play", robots: { index: false, follow: false } };
   }
@@ -29,7 +30,8 @@ export async function generateMetadata({
 
 export default async function MatchPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const match = await getTroyMatch(slug);
+  const { match, excludedClubFriendly } = await getTroyMatchLookup(slug);
+  if (excludedClubFriendly) permanentRedirect("/matches");
   if (!isIndexableMatch(match)) notFound();
   const summary = buildMatchSummary(match, "Troy Parrott", "en");
 

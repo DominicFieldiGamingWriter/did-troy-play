@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { readArchivedMatches, scheduleSeasonArchiveBackfill } from "./match-archive";
 import { getSupabaseReadOnly } from "./supabase";
+import { isPublishableMatch } from "./match-eligibility";
 import {
   findMatchBySlug,
   mergeMatchRecords,
@@ -33,7 +34,7 @@ export async function getTroySnapshot(): Promise<any | null> {
   }
 }
 
-export async function getTroyMatches(): Promise<MatchRecord[]> {
+async function readTroyMatchRecords(): Promise<MatchRecord[]> {
   const [snapshot, archived] = await Promise.all([
     getTroySnapshot(),
     readArchivedMatches()
@@ -45,8 +46,23 @@ export async function getTroyMatches(): Promise<MatchRecord[]> {
   ]);
 }
 
+export async function getTroyMatches(): Promise<MatchRecord[]> {
+  return (await readTroyMatchRecords()).filter(isPublishableMatch);
+}
+
 export async function getTroyMatch(slug: string): Promise<MatchRecord | null> {
   return findMatchBySlug(await getTroyMatches(), slug);
+}
+
+export async function getTroyMatchLookup(slug: string): Promise<{
+  match: MatchRecord | null;
+  excludedClubFriendly: boolean;
+}> {
+  const match = findMatchBySlug(await readTroyMatchRecords(), slug);
+  return {
+    match,
+    excludedClubFriendly: Boolean(match && !isPublishableMatch(match))
+  };
 }
 
 export async function getTroySeasonStats() {

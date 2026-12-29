@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classifyAppearance, previousClubCandidates, pruneSeasonArchive } from "../lib/match-archive-logic.ts";
+import { isExcludedClubFriendly, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility.ts";
 import { buildMatchSummary } from "../lib/match-record.ts";
 
 test("classifies unused substitutes, missing players and injuries from lineup data", () => {
@@ -53,6 +54,64 @@ test("drops current-club matches from before the player joined and previous-club
   ];
   const pruned = pruneSeasonArchive(records, sources).map((record) => record.id);
   assert.deepEqual(pruned, [1, 3]);
+});
+
+test("excludes club friendlies and preseason games while keeping official and Ireland matches", () => {
+  assert.equal(isExcludedClubFriendly({
+    competition: "Club Friendlies",
+    trackedTeam: "Real Betis",
+    home: "Real Betis",
+    away: "Sevilla"
+  }), true);
+  assert.equal(isPublishableFixture({
+    league: { name: "Pre-Season" },
+    home: { name: "AZ Alkmaar" },
+    away: { name: "Utrecht" },
+    tracked_team_name: "AZ Alkmaar",
+    tracked_team_type: "club"
+  }), false);
+  assert.equal(isPublishableMatch({
+    id: 1,
+    slug: "ireland-friendly",
+    kickoff: "2026-11-17T20:00:00Z",
+    home: "Republic of Ireland",
+    away: "New Zealand",
+    homeScore: 3,
+    awayScore: 1,
+    competition: "International Friendly",
+    trackedTeam: "Republic of Ireland",
+    opponent: "New Zealand",
+    played: true,
+    started: true,
+    minutes: 90,
+    goals: 0,
+    assists: 1,
+    yellowCards: 0,
+    redCards: 0,
+    appearanceSummary: "Started.",
+    statusType: "started"
+  }), true);
+  assert.equal(isPublishableMatch({
+    id: 2,
+    slug: "la-liga",
+    kickoff: "2026-12-21T20:00:00Z",
+    home: "Athletic Club",
+    away: "Real Betis",
+    homeScore: 2,
+    awayScore: 1,
+    competition: "La Liga",
+    trackedTeam: "Real Betis",
+    opponent: "Athletic Club",
+    played: true,
+    started: false,
+    minutes: 18,
+    goals: 0,
+    assists: 0,
+    yellowCards: 0,
+    redCards: 0,
+    appearanceSummary: "Came on.",
+    statusType: "substitute"
+  }), true);
 });
 
 test("keeps the owner SQL script idempotent and keyed to the writer-token placeholder", () => {

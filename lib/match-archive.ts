@@ -18,6 +18,7 @@ import {
   type MatchRecord
 } from "./match-record";
 import { classifyAppearance, previousClubCandidates, pruneSeasonArchive, type TeamSource } from "./match-archive-logic";
+import { isPublishableFixture, isPublishableMatch } from "./match-eligibility";
 import { getSupabaseReadOnly } from "./supabase";
 
 const ARCHIVE_TABLE = "troy_match_archive";
@@ -228,6 +229,12 @@ export async function backfillSeasonMatchArchive(
       const id = Number(fixture?.id ?? fixture?.event_id);
       const kickoff = fixtureKickoff(fixture);
       if (!id || known.has(id) || !isFinalFixture(fixture) || !kickoff || Date.parse(kickoff) < seasonStartMs) continue;
+      if (!isPublishableFixture({
+        ...fixture,
+        tracked_team_id: source.teamId,
+        tracked_team_name: source.teamName,
+        tracked_team_type: source.teamType === "national" ? "national" : "club"
+      })) continue;
       pending.push({
         fixture: {
           ...fixture,
@@ -245,7 +252,7 @@ export async function backfillSeasonMatchArchive(
   for (const item of pending.slice(0, batchSize)) {
     try {
       const record = await enrichFixture(item.fixture, playerId, item.source);
-      if (isIndexableMatch(record)) {
+      if (isIndexableMatch(record) && isPublishableMatch(record)) {
         additions.push(compactMatchRecord(record));
         known.add(record.id);
       } else {
@@ -259,6 +266,7 @@ export async function backfillSeasonMatchArchive(
 
   const matches = pruneSeasonArchive(mergeMatchRecords([...archived, ...additions]), sources)
     .filter((record) => Date.parse(record.kickoff) >= seasonStartMs)
+    .filter(isPublishableMatch)
     .slice(0, ARCHIVE_LIMIT);
 
   return {
@@ -281,7 +289,8 @@ export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_S
 
   const existing = await readArchivedMatches();
   const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
-  await saveArchivedMatches(result.matches);
+  const excludedExisting = existing.filter((record) => !isPublishableMatch(record));
+  await saveArchivedMatches([...result.matches, ...excludedExisting]);
   return result;
 }
 
