@@ -1938,11 +1938,12 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               </div>
             )}
 
+            <div className={styles.upcomingScheduleFooter}>
+              <Link className={styles.upcomingScheduleCta} href="/schedule">
+                Full schedule & Irish TV guide →
+              </Link>
+            </div>
           </section>
-
-          <p className={styles.sectionIntro}>
-            See every upcoming Real Betis and Republic of Ireland fixture in Irish time on the <Link href="/schedule">Troy Parrott schedule and Irish TV guide</Link>.
-          </p>
 
           <section className={styles.bioPanel}>
             <h2>{t("aboutTroy")}</h2>

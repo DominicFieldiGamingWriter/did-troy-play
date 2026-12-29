@@ -115,7 +115,9 @@ test("schedule FAQ, nav, titles and affiliate guardrails stay intact", () => {
   assert.doesNotMatch(schedulePage, /bw-prm\.com|BetWinner|odds/i);
   assert.match(navSource, /href: "\/schedule", label: "Schedule"/);
   assert.match(homeSource, /Kick-off TBC/);
-  assert.match(homeSource, /Troy Parrott schedule and Irish TV guide/);
+  assert.match(homeSource, /Full schedule & Irish TV guide/);
+  assert.match(homeSource, /upcomingScheduleCta/);
+  assert.doesNotMatch(homeSource, /See every upcoming Real Betis and Republic of Ireland fixture/);
   assert.match(sitemapSource, /\/schedule/);
   assert.doesNotMatch(sitemapSource, /new Date\(\)/);
   assert.match(readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8"), /Did Troy Parrott play\?/);
