@@ -333,6 +333,19 @@ test("keeps the owner SQL script idempotent and keyed to the writer-token placeh
   assert.doesNotMatch(sql, /TROY_DATA_PROXY_TOKEN/);
 });
 
+test("serves a Republic of Ireland tricolour favicon", () => {
+  const svg = readFileSync(new URL("../app/icon.svg", import.meta.url), "utf8");
+  assert.match(svg, /#169B62/);
+  assert.match(svg, /#FFFFFF/);
+  assert.match(svg, /#FF883E/);
+  const ico = readFileSync(new URL("../app/favicon.ico", import.meta.url));
+  assert.equal(ico[0], 0);
+  assert.equal(ico[1], 0);
+  assert.equal(ico[2], 1);
+  assert.equal(ico[3], 0);
+  assert.ok(ico.length > 100);
+});
+
 test("describes unused substitutes and injuries truthfully", () => {
   assert.match(buildMatchSummary({
     played: false,
