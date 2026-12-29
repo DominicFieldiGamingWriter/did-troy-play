@@ -6,6 +6,7 @@ import {
   TROY_ABOUT_UPDATED_AT,
   TROY_FAQ_UPDATED_AT,
   TROY_PRIVACY_UPDATED_AT,
+  TROY_SCHEDULE_UPDATED_AT,
   latestTimestamp,
   matchLastModified
 } from "../lib/sitemap-dates";
@@ -35,6 +36,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: latestMatchAt },
     { url: `${siteUrl}/matches`, lastModified: latestMatchAt },
+    {
+      url: `${siteUrl}/schedule`,
+      lastModified: latestTimestamp(
+        TROY_SCHEDULE_UPDATED_AT,
+        snapshot?.last_full_refresh_at,
+        snapshot?.updated_at,
+        snapshot?.last_fixture_discovery_at
+      )
+    },
     { url: `${siteUrl}/stats`, lastModified: latestMatchAt },
     { url: `${siteUrl}/faq`, lastModified: latestTimestamp(TROY_FAQ_UPDATED_AT) },
     { url: `${siteUrl}/about`, lastModified: latestTimestamp(TROY_ABOUT_UPDATED_AT) },

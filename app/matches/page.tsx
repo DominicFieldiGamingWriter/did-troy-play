@@ -19,6 +19,9 @@ export default async function MatchesPage() {
       <p className={styles.lead}>
         Every completed match with confirmed data: opponent, date, competition, appearance, minutes, goals, assists and cards.
       </p>
+      <p className={styles.lead}>
+        Looking ahead? Check <Link href="/schedule">Troy Parrott&apos;s upcoming fixtures and where to watch in Ireland</Link>.
+      </p>
       {matches.length === 0 ? (
         <p className={styles.empty}>No matches with enough confirmed data are available yet.</p>
       ) : (
