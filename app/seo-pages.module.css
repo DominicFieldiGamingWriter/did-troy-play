@@ -24,6 +24,63 @@
   text-decoration: none;
 }
 .nav a:hover { text-decoration: underline; }
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: #7084a1;
+  font-size: 12px;
+  font-weight: 700;
+}
+.breadcrumbs a {
+  color: #111a29;
+  text-decoration: none;
+}
+.breadcrumbs a:hover { text-decoration: underline; }
+.matchPager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin: 22px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+.matchPager a {
+  color: #111a29;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.relatedMatches { margin-top: 22px; }
+.relatedMatches h2 {
+  margin: 0 0 10px;
+  color: #111a29;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.4px;
+}
+.relatedMatches ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.relatedMatches li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 0 8px;
+  color: #45556b;
+  font-size: 13px;
+}
+.relatedMatches a {
+  color: #111a29;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .pageTitle {
   margin: 0 0 10px;
   color: #111a29;

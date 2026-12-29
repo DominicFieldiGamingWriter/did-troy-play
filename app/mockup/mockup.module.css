@@ -88,6 +88,25 @@
 .awaitingFullTimeBadge { color:#c12626; background:#fff0f0; }
 .countBadge { color:#66778d; background:#f0f3f7; }
 .scoreline { display:grid; grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(0,1fr); align-items:center; gap:16px; min-width:0; }
+.inlineMatchLink { color:inherit; text-decoration:none; }
+.inlineMatchLink:hover,
+.inlineMatchLink:focus-visible { text-decoration:underline; text-underline-offset:3px; }
+.recentFormList { display:flex; flex-direction:column; }
+.recentFormItem {
+  display:grid;
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1fr);
+  gap:10px 16px;
+  align-items:baseline;
+  padding:12px 0;
+  border-top:1px solid #edf0f3;
+  color:inherit;
+  text-decoration:none;
+}
+.recentFormItem:hover,
+.recentFormItem:focus-visible { text-decoration:underline; text-underline-offset:3px; }
+.recentFormDate { color:#8491a3; font-size:12px; font-weight:700; }
+.recentFormScore { color:#111a29; font-size:14px; font-weight:800; }
+.recentFormSummary { color:#45556b; font-size:13px; line-height:1.4; }
 .team,.teamRight { display:flex; align-items:center; gap:12px; min-width:0; color:#111a29; font-size:17px; font-weight:800; }
 .teamRight { justify-content:flex-end; text-align:right; }
 .team strong,.teamRight strong { min-width:0; overflow-wrap:anywhere; }
@@ -362,6 +381,7 @@
   .footerCopyright { font-size:10.5px; }
 
   .scoreline { grid-template-columns:minmax(0,1fr) minmax(74px,auto) minmax(0,1fr); gap:6px; }
+  .recentFormItem { grid-template-columns:minmax(0,1fr); gap:4px; }
   .team,.teamRight { gap:6px; font-size:11px; }
   .teamCrest { width:31px; height:31px; flex-basis:31px; border-radius:9px; font-size:8px; }
   .score { min-width:74px; font-size:clamp(25px,7vw,34px); }

@@ -1,18 +1,45 @@
 import type { MetadataRoute } from "next";
-import { getTroyMatches } from "../lib/match-catalog";
+import { getTroyMatches, getTroySnapshot } from "../lib/match-catalog";
+import { readArchivedMatchUpdatedAt } from "../lib/match-archive";
 import { getTroySiteUrl } from "../lib/seo";
+import {
+  TROY_ABOUT_UPDATED_AT,
+  TROY_FAQ_UPDATED_AT,
+  TROY_PRIVACY_UPDATED_AT,
+  latestTimestamp,
+  matchLastModified
+} from "../lib/sitemap-dates";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getTroySiteUrl();
-  const matches = await getTroyMatches();
-  const pages = ["/", "/matches", "/stats", "/faq", "/about", "/privacy"].map((path) => ({
-    url: `${siteUrl}${path === "/" ? "/" : path}`
+  const [matches, snapshot, archiveUpdatedAt] = await Promise.all([
+    getTroyMatches(),
+    getTroySnapshot(),
+    readArchivedMatchUpdatedAt()
+  ]);
+
+  const matchEntries = matches.map((match) => ({
+    url: `${siteUrl}/matches/${match.slug}`,
+    lastModified: matchLastModified(match.kickoff, archiveUpdatedAt.get(match.id))
   }));
-  const matchPages = matches.map((match) => ({
-    url: `${siteUrl}/matches/${match.slug}`
-  }));
-  return [...pages, ...matchPages];
+
+  const latestMatchAt = latestTimestamp(
+    snapshot?.updated_at,
+    snapshot?.last_full_refresh_at,
+    ...matchEntries.map((entry) => entry.lastModified)
+  );
+
+  const pages: MetadataRoute.Sitemap = [
+    { url: `${siteUrl}/`, lastModified: latestMatchAt },
+    { url: `${siteUrl}/matches`, lastModified: latestMatchAt },
+    { url: `${siteUrl}/stats`, lastModified: latestMatchAt },
+    { url: `${siteUrl}/faq`, lastModified: latestTimestamp(TROY_FAQ_UPDATED_AT) },
+    { url: `${siteUrl}/about`, lastModified: latestTimestamp(TROY_ABOUT_UPDATED_AT) },
+    { url: `${siteUrl}/privacy`, lastModified: latestTimestamp(TROY_PRIVACY_UPDATED_AT) }
+  ];
+
+  return [...pages, ...matchEntries];
 }

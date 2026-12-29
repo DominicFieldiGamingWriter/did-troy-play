@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import InnerPage from "../../inner-page";
 import styles from "../../seo-pages.module.css";
-import { getTroyMatchLookup } from "../../../lib/match-catalog";
+import { getTroyMatchLookup, getTroyMatches } from "../../../lib/match-catalog";
+import { adjacentMatches, matchLinkLabel, matchPagePath, relatedMatches } from "../../../lib/match-navigation";
 import { buildMatchSummary, formatMatchDate, isIndexableMatch, scoreLabel } from "../../../lib/match-record";
-import { matchPageUrl, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
+import { matchPageUrl, troyBreadcrumbJsonLd, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
 import { troyPageMetadata } from "../../../lib/page-metadata";
 
 export const dynamic = "force-dynamic";
@@ -35,9 +37,30 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
   if (excludedClubFriendly) permanentRedirect("/matches");
   if (!isIndexableMatch(match)) notFound();
   const summary = buildMatchSummary(match, "Troy Parrott", "en");
+  const matches = await getTroyMatches();
+  const { previous, next } = adjacentMatches(matches, match.slug);
+  const related = relatedMatches(matches, match, 3);
+  const matchName = `${match.home} vs ${match.away}`;
 
   return (
-    <InnerPage jsonLd={[troyPersonJsonLd(), troySportsEventJsonLd(match, matchPageUrl(match.slug))]}>
+    <InnerPage
+      jsonLd={[
+        troyPersonJsonLd(),
+        troySportsEventJsonLd(match, matchPageUrl(match.slug)),
+        troyBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Matches", path: "/matches" },
+          { name: matchName, path: matchPagePath(match.slug) }
+        ])
+      ]}
+    >
+      <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
+        <Link href="/">Home</Link>
+        <span aria-hidden="true">→</span>
+        <Link href="/matches">Matches</Link>
+        <span aria-hidden="true">→</span>
+        <span>{matchName}</span>
+      </nav>
       <p className={styles.meta}>
         {formatMatchDate(match.kickoff, "en-IE", "Europe/Dublin")}
         {match.competition ? ` · ${match.competition}` : ""}
@@ -56,6 +79,35 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
         <div className={styles.stat}><strong>{match.yellowCards + match.redCards}</strong><span>Cards</span></div>
       </div>
       {match.opponent ? <p className={styles.summary}>Opponent: {match.opponent}</p> : null}
+
+      {(previous || next) ? (
+        <nav className={styles.matchPager} aria-label="Match pages">
+          {previous ? (
+            <Link href={matchPagePath(previous.slug)}>
+              Previous match: {matchLinkLabel(previous)}
+            </Link>
+          ) : <span />}
+          {next ? (
+            <Link href={matchPagePath(next.slug)}>
+              Next match: {matchLinkLabel(next)}
+            </Link>
+          ) : <span />}
+        </nav>
+      ) : null}
+
+      {related.length > 0 ? (
+        <section className={styles.relatedMatches}>
+          <h2>Related matches</h2>
+          <ul>
+            {related.map((item) => (
+              <li key={item.id}>
+                <Link href={matchPagePath(item.slug)}>{matchLinkLabel(item)}</Link>
+                {item.competition ? <span>{item.competition}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </InnerPage>
   );
 }

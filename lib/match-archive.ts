@@ -213,6 +213,31 @@ export async function readArchivedMatches(): Promise<MatchRecord[]> {
   }
 }
 
+export async function readArchivedMatchUpdatedAt(): Promise<Map<number, string>> {
+  const updatedAtById = new Map<number, string>();
+  try {
+    const { data, error } = await getSupabaseReadOnly()
+      .from(ARCHIVE_TABLE)
+      .select("fixture_id, updated_at")
+      .order("kickoff_at", { ascending: false })
+      .limit(ARCHIVE_LIMIT);
+    if (error) {
+      if (missingRelation(error)) return updatedAtById;
+      throw error;
+    }
+    for (const row of data ?? []) {
+      const id = Number(row?.fixture_id);
+      const updatedAt = typeof row?.updated_at === "string" ? row.updated_at : "";
+      if (Number.isSafeInteger(id) && id > 0 && updatedAt) {
+        updatedAtById.set(id, updatedAt);
+      }
+    }
+  } catch (error) {
+    if (!missingRelation(error)) console.error("Troy match archive timestamp lookup failed:", error);
+  }
+  return updatedAtById;
+}
+
 function archiveWriterToken(): string {
   return process.env.TROY_ARCHIVE_WRITER_TOKEN?.trim() ?? "";
 }

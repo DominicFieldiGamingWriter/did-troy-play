@@ -67,6 +67,21 @@ export function troySportsEventJsonLd(record: MatchRecord, pageUrl: string) {
   };
 }
 
+export function troyBreadcrumbJsonLd(
+  items: Array<{ name: string; path: string }>
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absoluteUrl(item.path)
+    }))
+  };
+}
+
 export function jsonLdScript(data: unknown) {
   return JSON.stringify(data);
 }
