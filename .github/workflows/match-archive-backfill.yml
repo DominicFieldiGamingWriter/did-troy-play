@@ -1,0 +1,56 @@
+name: Backfill Troy season match archive
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the archive backfill route
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: |
+          set -euo pipefail
+          site_url="${SITE_URL:-https://didtroyplay.com}"
+          for attempt in $(seq 1 36); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' "${site_url}/api/match-archive-backfill" || true)"
+            if [ "$status" = "401" ]; then
+              echo "Production is serving the protected archive backfill route."
+              exit 0
+            fi
+            echo "Waiting for production backfill route: got HTTP ${status:-none} (attempt $attempt/36)"
+            sleep 10
+          done
+          echo "Timed out waiting for the production archive backfill route." >&2
+          exit 1
+
+      - name: Backfill season match pages
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          TROY_ARCHIVE_WRITER_TOKEN: ${{ secrets.TROY_ARCHIVE_WRITER_TOKEN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          site_url="${SITE_URL:-https://didtroyplay.com}"
+          token="${TROY_ARCHIVE_WRITER_TOKEN:-${CRON_SECRET:-}}"
+          if [ -z "$token" ]; then
+            echo "No GitHub Actions secret is set for the archive backfill."
+            echo "Production will continue the backfill from TROY_ARCHIVE_WRITER_TOKEN on the Vercel project."
+            exit 0
+          fi
+          remaining=1
+          for attempt in $(seq 1 12); do
+            response="$(curl --silent --show-error --fail "${site_url}/api/match-archive-backfill?full=1" \
+              -H "Authorization: Bearer ${token}")"
+            printf '%s\n' "$response" | jq '{ok, archived, processed, remaining, skipped, sources}'
+            remaining="$(printf '%s' "$response" | jq -r '.remaining // 0')"
+            if [ "$remaining" = "0" ]; then
+              echo "Season match archive backfill is complete."
+              exit 0
+            fi
+            echo "Backfill pass $attempt finished with remaining=$remaining"
+            sleep 8
+          done
+          echo "Season match archive still has remaining fixtures after repeated backfill passes." >&2
+          exit 1

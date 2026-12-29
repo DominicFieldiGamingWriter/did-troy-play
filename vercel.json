@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/match-archive-backfill?full=1",
+      "schedule": "0 7 * * *"
+    }
+  ]
+}

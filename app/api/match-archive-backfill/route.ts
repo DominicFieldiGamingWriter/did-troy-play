@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { runSeasonMatchArchiveBackfill, runSeasonMatchArchiveBackfillUntil } from "../../../lib/match-archive";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const maxDuration = 60;
+
+function bearerToken(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+}
+
+function authorized(request: Request) {
+  const token = bearerToken(request);
+  if (!token) return false;
+  const accepted = [
+    process.env.TROY_ARCHIVE_WRITER_TOKEN,
+    process.env.CRON_SECRET,
+    process.env.SUPABASE_CRON_SECRET
+  ]
+    .map((value) => value?.trim() ?? "")
+    .filter(Boolean);
+  return accepted.includes(token);
+}
+
+export async function GET(request: Request) {
+  if (!authorized(request)) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const full = new URL(request.url).searchParams.get("full") === "1";
+    const result = full
+      ? await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000)
+      : await runSeasonMatchArchiveBackfill();
+    revalidatePath("/matches");
+    revalidatePath("/stats");
+    revalidatePath("/sitemap.xml");
+    return NextResponse.json({
+      ok: true,
+      archived: result.matches.length,
+      processed: result.processed,
+      remaining: result.remaining,
+      pending_before_batch: result.pending,
+      skipped: result.skipped,
+      season_start: result.seasonStart,
+      sources: result.sourceCounts
+    }, {
+      headers: { "Cache-Control": "no-store, max-age=0" }
+    });
+  } catch (error) {
+    console.error("Troy match archive backfill failed:", error);
+    return NextResponse.json({
+      ok: false,
+      error: error instanceof Error ? error.message : "Backfill failed"
+    }, { status: 500 });
+  }
+}
