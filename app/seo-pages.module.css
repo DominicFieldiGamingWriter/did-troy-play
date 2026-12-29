@@ -189,7 +189,7 @@
 }
 .empty { color: #7084a1; font-size: 13px; line-height: 1.5; }
 .backLink {
-  margin: 18px 0 0;
+  margin: 18px 0;
   color: #7084a1;
   font-size: 12px;
   font-weight: 700;
@@ -218,7 +218,7 @@
   font-size: 13px;
   line-height: 1.65;
 }
-.proseNote a, .updatedLine a, .nextMatchHero a, .recentList a, .empty a, .footerNav a {
+.proseNote a, .updatedLine a, .nextMatchHero a, .recentList a, .empty a {
   color: #111a29;
   font-weight: 800;
   text-decoration: underline;
@@ -284,7 +284,6 @@
 }
 .scheduleTable th { color: #7084a1; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; }
 .recentList { margin: 0 0 12px; padding-left: 18px; color: #45556b; font-size: 13px; line-height: 1.7; }
-.footerNav { margin: 0 0 12px; font-size: 13px; font-weight: 800; }
 @media (max-width: 760px) {
   .pageTitle,
   .matchTitle,

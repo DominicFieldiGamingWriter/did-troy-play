@@ -4,11 +4,13 @@ import { LanguageProvider } from "./language";
 import { getTroyTranslation, type LanguageCode } from "../lib/troy-language";
 import ShareWidget from "./share-widget";
 import SiteNav from "./site-nav";
+import SiteFooter from "./site-footer";
 import SelectionStatusCard from "./selection-status-card";
 import styles from "./mockup/mockup.module.css";
 import { filterUpcomingFixtures, groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
+import { formatPlayerOddsPrice, parsePlayerOdds } from "../lib/player-odds";
 import { fixtureFromMatchRecord, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility";
 import { getTroyMatches } from "../lib/match-catalog";
 import { matchPagePath } from "../lib/match-navigation";
@@ -58,6 +60,21 @@ function MiniOddsLink({
       aria-label={`Open betting link for ${label} odds`}
     >
       {content}
+    </a>
+  );
+}
+
+function PlayerOddsTile({ label, price }: { label: string; price: string }) {
+  return (
+    <a
+      className={styles.playerOddsTile}
+      href={TROY_AFFILIATE_URL ?? undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open betting link for ${label.toLowerCase()} odds`}
+    >
+      <span>{label}</span>
+      <strong>{price}</strong>
     </a>
   );
 }
@@ -815,28 +832,8 @@ function hasAnyBTTS(odds: any): boolean {
   return numericPrice(odds?.yes) !== null || numericPrice(odds?.no) !== null;
 }
 
-function hasAnyDrawNoBet(odds: any): boolean {
-  return numericPrice(odds?.home) !== null || numericPrice(odds?.away) !== null;
-}
-
 function hasAnyOverUnder25(odds: any): boolean {
   return numericPrice(odds?.over) !== null || numericPrice(odds?.under) !== null;
-}
-
-function hasAnyAsianHandicap(odds: any): boolean {
-  return numericPrice(odds?.home) !== null || numericPrice(odds?.away) !== null;
-}
-
-function formatAsianHandicapLabel(side: "home" | "away", odds: any, language: LanguageCode): string {
-  const sideLabel = getTroyTranslation(language, side === "home" ? "oddsHome" : "oddsAway");
-  const homeLine = Number(odds?.line);
-  if (!Number.isFinite(homeLine)) return sideLabel;
-
-  const sideLine = side === "home" ? homeLine : -homeLine;
-  const amountNumber = Number(Math.abs(sideLine).toFixed(2));
-  const amount = amountNumber.toString();
-  const sign = sideLine > 0 ? "+" : sideLine < 0 ? "-" : "";
-  return `${sideLabel} ${sign}${amount}`;
 }
 
 function isIrelandFixture(fixture: any): boolean {
@@ -1242,6 +1239,11 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   const nextFixtureOdds = next
     ? fixtureOddsById.get(Number(next.id ?? next.event_id)) ?? null
     : null;
+  const playerOdds = parsePlayerOdds(data.player_status?.player_odds);
+  const playerOddsUnavailable = t("playerOddsUnavailable");
+  const playerOddsSubtitle = next
+    ? `${fixtureName(next)} · Troy Parrott`
+    : "Troy Parrott";
 
   const appearanceSummaryText =
     appearanceSummary(
@@ -1655,7 +1657,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                 playerName={String(data.player_name ?? "Troy Parrott")}
               />
 
-              {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap)) && (
+              {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyOverUnder25(nextFixtureOdds?.overUnder25)) && (
                 <div className={styles.nextMatchExtraOdds}>
                   {hasAnyBTTS(nextFixtureOdds?.btts) && (
                     <div className={styles.nextMatchExtraMarket}>
@@ -1671,30 +1673,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                     </div>
                   )}
 
-                  {hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>{t("marketAsianHandicap")}</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.home) !== null && (
-                          <OddsButton
-                            label={formatAsianHandicapLabel("home", nextFixtureOdds?.asianHandicap, initialLanguage)}
-                            price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.home)}
-                          />
-                        )}
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.away) !== null && (
-                          <OddsButton
-                            label={formatAsianHandicapLabel("away", nextFixtureOdds?.asianHandicap, initialLanguage)}
-                            price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.away)}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet)) && (
-                <div className={styles.nextMatchExtraOdds}>
                   {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
                     <div className={styles.nextMatchExtraMarket}>
                       <div className={styles.oddsLabel}>{t("marketOverUnder25")}</div>
@@ -1704,20 +1682,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                         )}
                         {numericPrice(nextFixtureOdds?.overUnder25?.under) !== null && (
                           <OddsButton label={t("oddsUnder")} price={formatOddsPrice(nextFixtureOdds?.overUnder25?.under)} />
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>{t("marketDrawNoBet")}</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.home) !== null && (
-                          <OddsButton label={t("oddsHome")} price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.home)} />
-                        )}
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.away) !== null && (
-                          <OddsButton label={t("oddsAway")} price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.away)} />
                         )}
                       </div>
                     </div>
@@ -1744,6 +1708,41 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               <p className={styles.sectionIntro}>{t("noUpcomingFixture")}</p>
             </section>
           )}
+
+          <section className={styles.panel}>
+            <p className={styles.playerOddsKicker}>{t("playerSpecials")}</p>
+            <h2 className={`${styles.panelHeading} ${styles.playerOddsHeading}`}>{t("nextMatchPlayerOdds")}</h2>
+            <div className={styles.playerOddsSubtitle}>{playerOddsSubtitle}</div>
+            <div className={styles.playerOddsGrid}>
+              <PlayerOddsTile
+                label={t("playerOddsFirstGoalscorer")}
+                price={playerOdds.first_goalscorer !== null ? formatPlayerOddsPrice(playerOdds.first_goalscorer) : playerOddsUnavailable}
+              />
+              <PlayerOddsTile
+                label={t("playerOddsAnytimeGoalscorer")}
+                price={playerOdds.anytime_goalscorer !== null ? formatPlayerOddsPrice(playerOdds.anytime_goalscorer) : playerOddsUnavailable}
+              />
+              <PlayerOddsTile
+                label={t("playerOddsToBeBooked")}
+                price={playerOdds.to_be_booked !== null ? formatPlayerOddsPrice(playerOdds.to_be_booked) : playerOddsUnavailable}
+              />
+              <PlayerOddsTile
+                label={t("playerOddsToAssist")}
+                price={playerOdds.player_to_assist !== null ? formatPlayerOddsPrice(playerOdds.player_to_assist) : playerOddsUnavailable}
+              />
+            </div>
+            <div className={styles.playerOddsFooter}>
+              <p className={styles.playerOddsFootnote}>{t("aggregatedDecimalOdds")}</p>
+              <a
+                className={styles.playerOddsCta}
+                href={TROY_AFFILIATE_URL ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("betOnTroyPlayerMarkets")}
+              </a>
+            </div>
+          </section>
 
           <section className={`${styles.panel} ${styles.upcomingFixturesPanel}`}>
             <div className={styles.sectionTop}>
@@ -1969,31 +1968,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               </div>
             </div>
           </section>
-          <footer className={`${styles.panel} ${styles.footer}`}>
-            <div className={styles.footerLayout}>
-              <div className={styles.footerCopy}>
-                <p className={styles.sectionIntro}>
-                  <Link href="/schedule">Schedule</Link>
-                </p>
-                <div className={styles.footerFacebookRow}>
-                  <span className={styles.footerFacebookIcon} aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 448 512" focusable="false">
-                      <path fill="#1877F2" d="M400 32H48C21.5 32 0 53.5 0 80v352c0 26.5 21.5 48 48 48h137.3V327.7h-63V256h63v-54.6c0-62.1 37-96.5 93.7-96.5 27.1 0 55.5 4.8 55.5 4.8v61h-31.3c-30.8 0-40.4 19.1-40.4 38.7V256h68.8l-11 71.7h-57.8V480H400c26.5 0 48-21.5 48-48V80c0-26.5-21.5-48-48-48z"/>
-                    </svg>
-                  </span>
-                  <span className={styles.footerFacebookText}>{t("followFacebook")}</span>
-                </div>
-                <div className={styles.footerBottom}>
-                  <p className={styles.footerResponsible}>
-                    <strong>{t("responsibleBetting")}</strong>
-                  </p>
-                  <p className={styles.footerCopyright}>
-                    <strong>Copyright © 2026 Did Troy Play. {t("copyright")}</strong>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </footer>
+          <SiteFooter />
         </div>
       </div>
     </main>

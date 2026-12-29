@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import FooterNav from "./footer-nav";
+import SiteFooter from "./site-footer";
 import SiteNav from "./site-nav";
 import mockup from "./mockup/mockup.module.css";
 import styles from "./seo-pages.module.css";
@@ -30,10 +30,12 @@ export default function InnerPage({
         </header>
         <SiteNav />
         <section className={mockup.panel}>{children}</section>
-        <FooterNav />
         <p className={styles.backLink}>
           <Link href="/">Back to the latest result</Link>
         </p>
+        <div className={mockup.pageSections}>
+          <SiteFooter />
+        </div>
       </div>
     </main>
   );
