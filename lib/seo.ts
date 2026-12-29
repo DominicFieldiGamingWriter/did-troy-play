@@ -20,3 +20,10 @@ export const TROY_OG_IMAGE = {
   height: 630,
   alt: "Did Troy Parrott play?"
 };
+
+export const TROY_SCHEDULE_OG_IMAGE = {
+  url: "/og-schedule.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Where to watch Troy Parrott in Ireland: 2026/27 schedule and Irish TV guide"
+};
