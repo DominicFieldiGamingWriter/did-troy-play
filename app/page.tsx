@@ -9,7 +9,7 @@ const siteUrl = process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "htt
 export async function generateMetadata(): Promise<Metadata> {
   const social = await getTroyShareMetadata();
   return {
-    title: social.title,
+    title: { absolute: "Did Troy Parrott play?" },
     description: social.description,
     alternates: { canonical: "/" },
     openGraph: {
