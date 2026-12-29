@@ -28,7 +28,7 @@ export default async function StatsPage() {
         <div className={styles.stat}><strong>{stats.goals}</strong><span>Goals</span></div>
         <div className={styles.stat}><strong>{stats.assists}</strong><span>Assists</span></div>
       </div>
-      <p className={styles.lead} style={{ marginTop: 22 }}>
+      <p className={`${styles.lead} ${styles.seasonLink}`}>
         <Link href="/matches">See the {matches.length} matches from this season</Link>
       </p>
     </InnerPage>

@@ -29,7 +29,7 @@ export default function InnerPage({
         </header>
         <SiteNav />
         <section className={mockup.panel}>{children}</section>
-        <p className={styles.meta}>
+        <p className={styles.backLink}>
           <Link href="/">Back to the latest result</Link>
         </p>
       </div>
