@@ -29,6 +29,9 @@ export default function InnerPage({
         </header>
         <SiteNav />
         <section className={mockup.panel}>{children}</section>
+        <p className={styles.footerNav}>
+          <Link href="/schedule">Schedule</Link>
+        </p>
         <p className={styles.backLink}>
           <Link href="/">Back to the latest result</Link>
         </p>

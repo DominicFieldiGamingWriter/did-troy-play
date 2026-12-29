@@ -6,6 +6,7 @@
 
 - [Did Troy play?](https://didtroyplay.com/): Latest appearance, minutes and next fixture.
 - [Matches](https://didtroyplay.com/matches): Completed matches with confirmed appearance data.
+- [Schedule](https://didtroyplay.com/schedule): Upcoming Real Betis and Ireland fixtures in Irish time, plus where to watch in Ireland.
 - [Season stats](https://didtroyplay.com/stats): Season minutes, goals and assists.
 - [FAQ](https://didtroyplay.com/faq): FAQ about Troy's appearances.
 - [About Troy](https://didtroyplay.com/about): Player biography.

@@ -13,6 +13,7 @@ import { fixtureFromMatchRecord, isPublishableFixture, isPublishableMatch } from
 import { getTroyMatches } from "../lib/match-catalog";
 import { matchLinkLabel, matchPagePath } from "../lib/match-navigation";
 import { extractMatchRecord, isIndexableMatch, type MatchRecord } from "../lib/match-record";
+import { applyTroyFixtureOverride, isTroyKickoffConfirmed } from "../lib/fixture-overrides";
 
 const TROY_AFFILIATE_URL: string | null = "https://bw-prm.com/generic-sport/?s1=didtroyplay&s2=troy-bet-button&p=%2Fregistration%2F&id=3uJD";
 const ODDS_AFFILIATE_URL: string | null = TROY_AFFILIATE_URL;
@@ -1034,8 +1035,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   }
 
   const storedLiveFixture =
-    data.live_fixture ??
-    null;
+    data.live_fixture ? applyTroyFixtureOverride(data.live_fixture) : null;
 
   const postMatchRefreshState = data.player_status?.post_match_refresh ?? null;
   const storedLiveFixtureIsFresh = isFreshLiveFixture(storedLiveFixture);
@@ -1071,7 +1071,9 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
     Array.isArray(
       data.next_fixtures
     )
-      ? data.next_fixtures.filter((fixture: any) => isPublishableFixture(fixture))
+      ? data.next_fixtures
+          .map((fixture: any) => applyTroyFixtureOverride(fixture))
+          .filter((fixture: any) => isPublishableFixture(fixture))
       : [];
 
   const activeLiveFixtureId = Number(liveFixture?.id ?? liveFixture?.event_id);
@@ -1643,7 +1645,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                 <div>
                   <h2 className={styles.panelHeading}>{t("upcomingFixture")}</h2>
                   <div className={styles.cardDetail}>
-                    {nextDate ? `${formatDate(nextDate, initialLanguage)} · ${formatSpainTime(next, initialLanguage)} ${t("ukTime")} · ${formatIrelandTime(next, initialLanguage)} ${t("ireland")}` : t("dateKickoffToConfirm")}
+                    {nextDate ? (isTroyKickoffConfirmed(next) ? `${formatDate(nextDate, initialLanguage)} · ${formatSpainTime(next, initialLanguage)} ${t("ukTime")} · ${formatIrelandTime(next, initialLanguage)} ${t("ireland")}` : `${formatDate(nextDate, initialLanguage)} · Kick-off TBC`) : t("dateKickoffToConfirm")}
                   </div>
                 </div>
               </div>
@@ -1793,7 +1795,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                     }`} key={fixture.id ?? fixture.event_id}>
                       <div className={styles.fixtureDate}>
                         <span className={styles.fixtureDateLabel}>{date ? formatDate(date, initialLanguage) : ""}</span>
-                        {date ? <span className={styles.fixtureKickoff}>{formatDisplayKickoff(fixture, initialLanguage)} {t("ukTime")}</span> : null}
+                        {date ? <span className={styles.fixtureKickoff}>{isTroyKickoffConfirmed(fixture) ? `${formatDisplayKickoff(fixture, initialLanguage)} ${t("ukTime")}` : "Kick-off TBC"}</span> : null}
                         {competition ? <span className={styles.fixtureCompetition}>{competition}</span> : null}
                       </div>
                       <div className={styles.fixtureTeams}>
@@ -1857,7 +1859,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                     }`} key={fixture.id ?? fixture.event_id}>
                       <div className={styles.fixtureDate}>
                         <span className={styles.fixtureDateLabel}>{date ? formatDate(date, initialLanguage) : ""}</span>
-                        {date ? <span className={styles.fixtureKickoff}>{formatIrelandTime(fixture, initialLanguage)} {t("ireland")}</span> : null}
+                        {date ? <span className={styles.fixtureKickoff}>{isTroyKickoffConfirmed(fixture) ? `${formatIrelandTime(fixture, initialLanguage)} ${t("ireland")}` : "Kick-off TBC"}</span> : null}
                         {competition ? <span className={styles.fixtureCompetition}>{competition}</span> : null}
                       </div>
                       <div className={styles.fixtureTeams}>
@@ -1921,6 +1923,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                     }`} key={fixture.id ?? fixture.event_id}>
                       <div className={styles.fixtureDate}>
                         <span className={styles.fixtureDateLabel}>{date ? formatDate(date, initialLanguage) : ""}</span>
+                        {date ? <span className={styles.fixtureKickoff}>{isTroyKickoffConfirmed(fixture) ? `${formatDisplayKickoff(fixture, initialLanguage)} ${t("ukTime")}` : "Kick-off TBC"}</span> : null}
                       </div>
                       <div className={styles.fixtureTeams}>
                         <strong>{teamName(fixture, "home")}</strong>
@@ -1965,6 +1968,10 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
 
           </section>
 
+          <p className={styles.sectionIntro}>
+            See every upcoming Real Betis and Republic of Ireland fixture in Irish time on the <Link href="/schedule">Troy Parrott schedule and Irish TV guide</Link>.
+          </p>
+
           <section className={styles.bioPanel}>
             <h2>{t("aboutTroy")}</h2>
             <div className={styles.bioContent}>
@@ -1992,6 +1999,9 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
           <footer className={`${styles.panel} ${styles.footer}`}>
             <div className={styles.footerLayout}>
               <div className={styles.footerCopy}>
+                <p className={styles.sectionIntro}>
+                  <Link href="/schedule">Schedule</Link>
+                </p>
                 <div className={styles.footerFacebookRow}>
                   <span className={styles.footerFacebookIcon} aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 448 512" focusable="false">
