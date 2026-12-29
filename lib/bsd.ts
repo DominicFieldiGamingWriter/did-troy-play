@@ -6,10 +6,16 @@ type ProxyResult = {
   oddsRows?: any;
   rating?: number | null;
   league?: any;
+  fixtures?: any[];
+  lineups?: any;
+  playerStats?: any;
+  incidents?: any[];
+  player?: any;
+  teams?: any[];
   error?: string;
 };
 
-async function fetchTroyMatchData(params: Record<string, number>): Promise<ProxyResult | null> {
+async function fetchTroyMatchData(params: Record<string, string | number>): Promise<ProxyResult | null> {
   const token = process.env.TROY_DATA_PROXY_TOKEN;
   if (!token) {
     console.error("TROY_DATA_PROXY_TOKEN is not configured.");
@@ -18,13 +24,17 @@ async function fetchTroyMatchData(params: Record<string, number>): Promise<Proxy
 
   const url = new URL(PROXY_URL);
   for (const [key, value] of Object.entries(params)) {
-    if (Number.isSafeInteger(value) && value > 0) url.searchParams.set(key, String(value));
+    if (typeof value === "number") {
+      if (Number.isSafeInteger(value) && value > 0) url.searchParams.set(key, String(value));
+      continue;
+    }
+    if (typeof value === "string" && value.trim()) url.searchParams.set(key, value.trim());
   }
 
   try {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
-      next: { revalidate: 60 }
+      cache: "no-store"
     });
     if (!response.ok) {
       console.error("Troy match-data proxy returned HTTP", response.status);
@@ -56,4 +66,53 @@ export async function getEventPlayerRating(eventId: number, playerId: number): P
 export async function getLeagueById(leagueId: number): Promise<any> {
   const data = await fetchTroyMatchData({ league_id: leagueId });
   return data?.league ?? null;
+}
+
+export async function getSeasonFinishedFixtures(teamId: number, seasonStartIso: string): Promise<any[]> {
+  const data = await fetchTroyMatchData({
+    team_id: teamId,
+    season_start: seasonStartIso.slice(0, 10),
+    finished: 1
+  });
+  if (!data) throw new Error("Troy match-data proxy did not return season fixtures.");
+  return Array.isArray(data.fixtures) ? data.fixtures : [];
+}
+
+export async function getSeasonFinishedFixturesByName(teamName: string, seasonStartIso: string): Promise<any[]> {
+  const data = await fetchTroyMatchData({
+    team_name: teamName,
+    season_start: seasonStartIso.slice(0, 10),
+    finished: 1
+  });
+  if (!data) throw new Error("Troy match-data proxy did not return season fixtures.");
+  return Array.isArray(data.fixtures) ? data.fixtures : [];
+}
+
+export async function getLineups(eventId: number): Promise<any> {
+  const data = await fetchTroyMatchData({ event_id: eventId, include_lineups: 1 });
+  if (!data) throw new Error("Troy match-data proxy did not return lineups.");
+  return data.lineups ?? null;
+}
+
+export async function getFixturePlayerStats(eventId: number): Promise<any[]> {
+  const data = await fetchTroyMatchData({ event_id: eventId, include_player_stats: 1 });
+  if (!data) throw new Error("Troy match-data proxy did not return player stats.");
+  if (Array.isArray(data.playerStats)) return data.playerStats;
+  return data.playerStats ? [data.playerStats] : [];
+}
+
+export async function getFixtureIncidents(eventId: number): Promise<any[]> {
+  const data = await fetchTroyMatchData({ event_id: eventId, include_incidents: 1 });
+  if (!data) throw new Error("Troy match-data proxy did not return incidents.");
+  return Array.isArray(data.incidents) ? data.incidents : [];
+}
+
+export async function getPlayer(playerId: number): Promise<any> {
+  const data = await fetchTroyMatchData({ player_id: playerId, include_player: 1 });
+  return data?.player ?? null;
+}
+
+export async function findTeam(teamName: string): Promise<any[]> {
+  const data = await fetchTroyMatchData({ team_name: teamName, lookup_team: 1 });
+  return Array.isArray(data?.teams) ? data.teams : [];
 }

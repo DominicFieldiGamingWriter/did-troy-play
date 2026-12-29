@@ -33,6 +33,8 @@ FACEBOOK_PAGE_ACCESS_TOKEN=
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are referenced by an unused admin helper and are not required for the current site.
 
+Season match pages are stored in `public.troy_match_archive`. Apply `supabase/migrations/20261229170000_create_troy_match_archive.sql`, then insert the SHA-256 hex digest of `TROY_DATA_PROXY_TOKEN` into `public.troy_archive_writer`. The secured backfill route is `GET /api/match-archive-backfill` with `Authorization: Bearer $TROY_DATA_PROXY_TOKEN`.
+
 Never commit API keys, Supabase keys or publish secrets.
 
 ## Local development

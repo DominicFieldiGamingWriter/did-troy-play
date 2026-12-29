@@ -1,7 +1,9 @@
 import { unstable_cache } from "next/cache";
+import { readArchivedMatches } from "./match-archive";
 import { getSupabaseReadOnly } from "./supabase";
 import {
   findMatchBySlug,
+  mergeMatchRecords,
   recordsFromSnapshot,
   seasonRecords,
   summariseSeason,
@@ -32,8 +34,14 @@ export async function getTroySnapshot(): Promise<any | null> {
 }
 
 export async function getTroyMatches(): Promise<MatchRecord[]> {
-  const snapshot = await getTroySnapshot();
-  return snapshot ? recordsFromSnapshot(snapshot) : [];
+  const [snapshot, archived] = await Promise.all([
+    getTroySnapshot(),
+    readArchivedMatches()
+  ]);
+  return mergeMatchRecords([
+    ...(snapshot ? recordsFromSnapshot(snapshot) : []),
+    ...archived
+  ]);
 }
 
 export async function getTroyMatch(slug: string): Promise<MatchRecord | null> {

@@ -1,0 +1,238 @@
+import {
+  findTeam,
+  getFixtureIncidents,
+  getFixturePlayerStats,
+  getLineups,
+  getPlayer,
+  getSeasonFinishedFixtures,
+  getSeasonFinishedFixturesByName
+} from "./bsd";
+import { isFinalFixture } from "./fixture-lifecycle";
+import {
+  compactMatchRecord,
+  extractMatchRecord,
+  fixtureKickoff,
+  isIndexableMatch,
+  mergeMatchRecords,
+  seasonStartIso,
+  type MatchRecord
+} from "./match-record";
+import { classifyAppearance, previousClubCandidates, pruneSeasonArchive, type TeamSource } from "./match-archive-logic";
+import { getSupabaseReadOnly } from "./supabase";
+
+const ARCHIVE_TABLE = "troy_match_archive";
+const ARCHIVE_LIMIT = 80;
+const BACKFILL_BATCH_SIZE = 4;
+const TROY_PLAYER_ID = 5487;
+const TROY_CLUB_ID = 56;
+const TROY_CLUB_NAME = "Real Betis";
+const TROY_NATIONAL_TEAM_ID = 729;
+const TROY_NATIONAL_TEAM_NAME = "Republic of Ireland";
+const TROY_PREVIOUS_CLUB_NAME = "AZ Alkmaar";
+
+function positiveId(value: any): number {
+  const id = Number(value?.id ?? value?.team_id ?? value);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+function missingRelation(error: any): boolean {
+  const message = String(error?.message ?? error ?? "");
+  return /troy_match_archive|schema cache|does not exist|Could not find the table/i.test(message);
+}
+
+async function enrichFixture(fixture: any, playerId: number, source: TeamSource) {
+  const eventId = Number(fixture?.id ?? fixture?.event_id);
+  if (!Number.isSafeInteger(eventId) || eventId <= 0) return null;
+
+  const [lineupsResult, statsResult, incidentsResult] = await Promise.allSettled([
+    getLineups(eventId),
+    getFixturePlayerStats(eventId),
+    getFixtureIncidents(eventId)
+  ]);
+
+  const lineups = lineupsResult.status === "fulfilled" ? lineupsResult.value : null;
+  const playerStats = statsResult.status === "fulfilled" ? statsResult.value : [];
+  const incidents = incidentsResult.status === "fulfilled" ? incidentsResult.value : [];
+  if (!lineups && incidents.length === 0 && playerStats.length === 0) return null;
+
+  const appearance = classifyAppearance(lineups, Array.isArray(playerStats) ? playerStats : [playerStats], incidents, playerId);
+  const enriched = {
+    ...fixture,
+    tracked_team_id: source.teamId,
+    tracked_team_name: source.teamName,
+    tracked_team_type: source.teamType === "national" ? "national" : "club",
+    incidents,
+    player_status: {
+      played: appearance.played,
+      type: appearance.type,
+      appearance: {
+        started: appearance.started,
+        minutes: appearance.minutes,
+        summary: appearance.summary
+      }
+    }
+  };
+
+  return extractMatchRecord(enriched, enriched.player_status, playerId);
+}
+
+async function resolvePreviousClubs(player: any, currentTeamId: number, currentTeamName: string): Promise<TeamSource[]> {
+  const fromProfile = previousClubCandidates(player, currentTeamId);
+  if (fromProfile.length > 0) return fromProfile;
+
+  // Troy started 2026-27 at AZ Alkmaar before joining Real Betis on 20 August 2026.
+  if (/betis/i.test(currentTeamName) || currentTeamId === TROY_CLUB_ID) {
+    try {
+      const teams = await findTeam(TROY_PREVIOUS_CLUB_NAME);
+      const az = teams.find((team: any) => /\baz\b|alkmaar/i.test(String(team?.name ?? "")));
+      const teamId = positiveId(az);
+      if (teamId && teamId !== currentTeamId) {
+        return [{ teamId, teamName: String(az?.name ?? TROY_PREVIOUS_CLUB_NAME), teamType: "previous_club" }];
+      }
+    } catch (error) {
+      console.error("Previous club lookup failed:", error);
+    }
+    return [{ teamId: 0, teamName: TROY_PREVIOUS_CLUB_NAME, teamType: "previous_club" }];
+  }
+  return [];
+}
+
+async function listSeasonFixtures(source: TeamSource, seasonStart: string) {
+  if (source.teamId > 0) return getSeasonFinishedFixtures(source.teamId, seasonStart);
+  if (source.teamName) return getSeasonFinishedFixturesByName(source.teamName, seasonStart);
+  return [];
+}
+
+async function collectSeasonSources(snapshot: any): Promise<{ playerId: number; sources: TeamSource[]; seasonStart: string }> {
+  const playerId = Number(snapshot?.player_id) || TROY_PLAYER_ID;
+  const currentTeamId = Number(snapshot?.team_id) || TROY_CLUB_ID;
+  const currentTeamName = String(snapshot?.team_name ?? TROY_CLUB_NAME);
+  const player = await getPlayer(playerId).catch(() => null);
+  const previous = await resolvePreviousClubs(player, currentTeamId, currentTeamName);
+  const sources: TeamSource[] = [];
+  if (currentTeamId > 0) sources.push({ teamId: currentTeamId, teamName: currentTeamName, teamType: "club" });
+  sources.push(...previous);
+  sources.push({
+    teamId: TROY_NATIONAL_TEAM_ID,
+    teamName: TROY_NATIONAL_TEAM_NAME,
+    teamType: "national"
+  });
+  return { playerId, sources, seasonStart: seasonStartIso() };
+}
+
+export async function readArchivedMatches(): Promise<MatchRecord[]> {
+  try {
+    const { data, error } = await getSupabaseReadOnly()
+      .from(ARCHIVE_TABLE)
+      .select("record")
+      .order("kickoff_at", { ascending: false })
+      .limit(ARCHIVE_LIMIT);
+    if (error) {
+      if (missingRelation(error)) return [];
+      throw error;
+    }
+    return (data ?? [])
+      .map((row: any) => row?.record)
+      .filter((record: any) => record?.id && record?.slug && record?.home && record?.away && record?.kickoff);
+  } catch (error) {
+    if (!missingRelation(error)) console.error("Troy match archive read failed:", error);
+    return [];
+  }
+}
+
+async function saveArchivedMatches(matches: MatchRecord[]) {
+  const token = process.env.TROY_DATA_PROXY_TOKEN?.trim() ?? "";
+  if (!token) throw new Error("TROY_DATA_PROXY_TOKEN is not configured.");
+  const { error } = await getSupabaseReadOnly().rpc("upsert_troy_match_archive", {
+    p_token: token,
+    p_matches: matches
+  });
+  if (error) throw error;
+}
+
+export async function backfillSeasonMatchArchive(
+  snapshot: any,
+  options: { batchSize?: number; existing?: MatchRecord[] } = {}
+) {
+  const batchSize = options.batchSize ?? BACKFILL_BATCH_SIZE;
+  const { playerId, sources, seasonStart } = await collectSeasonSources(snapshot);
+  const seasonStartMs = Date.parse(seasonStart);
+  const archived = mergeMatchRecords([
+    extractMatchRecord(snapshot?.last_fixture, snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match, playerId),
+    ...(options.existing ?? []),
+    ...(Array.isArray(snapshot?.player_status?.completed_matches) ? snapshot.player_status.completed_matches : [])
+  ]).filter((record) => Date.parse(record.kickoff) >= seasonStartMs);
+
+  const known = new Set(archived.map((record) => record.id));
+  const pending: Array<{ fixture: any; source: TeamSource }> = [];
+  const sourceCounts: Record<string, number> = {};
+
+  for (const source of sources) {
+    let fixtures: any[] = [];
+    try {
+      fixtures = await listSeasonFixtures(source, seasonStart);
+    } catch (error) {
+      console.error("Season fixture lookup failed:", source, error);
+      continue;
+    }
+    sourceCounts[`${source.teamType}:${source.teamName || source.teamId}`] = fixtures.length;
+    for (const fixture of fixtures) {
+      const id = Number(fixture?.id ?? fixture?.event_id);
+      const kickoff = fixtureKickoff(fixture);
+      if (!id || known.has(id) || !isFinalFixture(fixture) || !kickoff || Date.parse(kickoff) < seasonStartMs) continue;
+      pending.push({
+        fixture: {
+          ...fixture,
+          tracked_team_id: source.teamId,
+          tracked_team_name: source.teamName,
+          tracked_team_type: source.teamType === "national" ? "national" : "club"
+        },
+        source
+      });
+    }
+  }
+
+  const additions: MatchRecord[] = [];
+  const skipped: number[] = [];
+  for (const item of pending.slice(0, batchSize)) {
+    try {
+      const record = await enrichFixture(item.fixture, playerId, item.source);
+      if (isIndexableMatch(record)) {
+        additions.push(compactMatchRecord(record));
+        known.add(record.id);
+      } else {
+        skipped.push(Number(item.fixture?.id ?? item.fixture?.event_id));
+      }
+    } catch (error) {
+      console.error("Season match enrichment failed:", error);
+      skipped.push(Number(item.fixture?.id ?? item.fixture?.event_id));
+    }
+  }
+
+  const matches = pruneSeasonArchive(mergeMatchRecords([...archived, ...additions]), sources)
+    .filter((record) => Date.parse(record.kickoff) >= seasonStartMs)
+    .slice(0, ARCHIVE_LIMIT);
+
+  return {
+    matches,
+    processed: additions.length,
+    remaining: Math.max(0, pending.length - Math.min(batchSize, pending.length)),
+    pending: pending.length,
+    skipped,
+    seasonStart,
+    sourceCounts,
+    sources
+  };
+}
+
+export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_SIZE) {
+  const supabase = getSupabaseReadOnly();
+  const { data, error } = await supabase.from("troy_player_page").select("*").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Troy player page row is missing.");
+
+  const existing = await readArchivedMatches();
+  const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
+  await saveArchivedMatches(result.matches);
+  return result;
+}
