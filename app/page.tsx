@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TROY_OG_IMAGE } from "../lib/seo";
 import TroyPlayPage, { getTroyShareMetadata } from "./troy-play-page";
 
 export const dynamic = "force-dynamic";
@@ -19,18 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title: social.title,
       description: social.description,
       locale: "en_IE",
-      images: [{
-        url: social.image.includes("serious") ? "/og-troy-serious.jpg" : "/og-troy.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Troy Parrott"
-      }]
+      images: [TROY_OG_IMAGE]
     },
     twitter: {
       card: "summary_large_image",
       title: social.title,
       description: social.description,
-      images: [social.image.includes("serious") ? "/og-troy-serious.jpg" : "/og-troy.jpg"]
+      images: [TROY_OG_IMAGE.url]
     }
   };
 }

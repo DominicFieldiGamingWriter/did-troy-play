@@ -20,10 +20,3 @@ export const TROY_OG_IMAGE = {
   height: 630,
   alt: "Did Troy Parrott play?"
 };
-
-export const TROY_OG_IMAGE_SERIOUS = {
-  url: "/og-troy-serious.jpg",
-  width: 1200,
-  height: 630,
-  alt: "Did Troy Parrott play?"
-};

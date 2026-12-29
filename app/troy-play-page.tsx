@@ -16,6 +16,8 @@ import { getTroyMatches } from "../lib/match-catalog";
 import { matchPagePath } from "../lib/match-navigation";
 import { extractMatchRecord, isIndexableMatch } from "../lib/match-record";
 import { applyTroyFixtureOverride, isTroyKickoffConfirmed } from "../lib/fixture-overrides";
+import { deriveTroyLatestPlayed, resolveTroyLastFixture, resolveTroyLatestStatus } from "../lib/troy-latest-status";
+import { getCachedTroyPlayerPage } from "../lib/troy-player-page";
 
 const TROY_AFFILIATE_URL: string | null = "https://bw-prm.com/generic-sport/?s1=didtroyplay&s2=troy-bet-button&p=%2Fregistration%2F&id=3uJD";
 const ODDS_AFFILIATE_URL: string | null = TROY_AFFILIATE_URL;
@@ -113,33 +115,7 @@ function OddsButton({ label, price }: { label: string; price: string }) {
 }
 
 
-import { unstable_cache } from "next/cache";
-import { getSupabaseReadOnly } from "../lib/supabase";
 import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
-
-
-
-const getCachedPlayerPage = unstable_cache(
-  async () => {
-    const { data, error } =
-      await getSupabaseReadOnly()
-        .from("troy_player_page")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
-
-    if (error) {
-      throw error;
-    }
-
-    return data;
-  },
-  ["troy-player-page"],
-  {
-    revalidate: 60,
-    tags: ["troy-player-page"]
-  }
-);
 
 export async function getTroyShareMetadata(): Promise<{
   title: string;
@@ -148,7 +124,7 @@ export async function getTroyShareMetadata(): Promise<{
 }> {
   let data: any = null;
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedTroyPlayerPage();
   } catch (error) {
     console.error("Troy social metadata lookup failed:", error);
   }
@@ -1002,7 +978,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   let data: any = null;
 
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedTroyPlayerPage();
   } catch (error) {
     console.error(
       "Player page data lookup failed:",
@@ -1045,11 +1021,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
     (postMatchRefreshState?.lifecycle_state === "awaiting_final" || !storedLiveFixtureIsFresh);
 
   const publishedMatches = await getTroyMatches();
-  const lastFixture = isPublishableFixture(data.last_fixture)
-    ? data.last_fixture
-    : publishedMatches[0]
-      ? fixtureFromMatchRecord(publishedMatches[0])
-      : null;
+  const lastFixture = resolveTroyLastFixture(data, publishedMatches);
   const latestFixtureId = Number(lastFixture?.id ?? lastFixture?.event_id);
   const latestMatchRecord =
     publishedMatches.find((match) => match.id === latestFixtureId) ??
@@ -1101,11 +1073,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       .filter((entry) => entry[1].length > 0)
   );
 
-  const latestStatus =
-    lastFixture?.player_status ??
-    data.player_status
-      ?.latest_match ??
-    null;
+  const latestStatus = resolveTroyLatestStatus(data, lastFixture);
 
   const troyShareSiteUrl = new URL(
     "/",
@@ -1118,9 +1086,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       ?.next_match ??
     null;
 
-  const latestPlayed =
-    latestStatus?.played ===
-    true;
+  const latestPlayed = deriveTroyLatestPlayed(latestStatus);
 
   const appearance =
     getAppearance(

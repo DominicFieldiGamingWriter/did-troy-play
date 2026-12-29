@@ -1,6 +1,4 @@
-import { unstable_cache } from "next/cache";
 import { readArchivedMatches, scheduleSeasonArchiveBackfill } from "./match-archive";
-import { getSupabaseReadOnly } from "./supabase";
 import { isExcludedMatchSlug, isPublishableMatch } from "./match-eligibility";
 import {
   findMatchBySlug,
@@ -10,24 +8,11 @@ import {
   summariseSeason,
   type MatchRecord
 } from "./match-record";
-
-const getCachedPlayerPage = unstable_cache(
-  async () => {
-    const { data, error } = await getSupabaseReadOnly()
-      .from("troy_player_page")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle();
-    if (error) throw error;
-    return data;
-  },
-  ["troy-player-page"],
-  { revalidate: 60, tags: ["troy-player-page"] }
-);
+import { getCachedTroyPlayerPage } from "./troy-player-page";
 
 export async function getTroySnapshot(): Promise<any | null> {
   try {
-    return await getCachedPlayerPage();
+    return await getCachedTroyPlayerPage();
   } catch (error) {
     console.error("Troy match catalog lookup failed:", error);
     return null;
