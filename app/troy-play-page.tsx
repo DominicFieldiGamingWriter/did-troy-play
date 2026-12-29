@@ -11,8 +11,8 @@ import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bs
 import { parseConsensusFootballOdds } from "../lib/football-odds";
 import { fixtureFromMatchRecord, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility";
 import { getTroyMatches } from "../lib/match-catalog";
-import { matchLinkLabel, matchPagePath } from "../lib/match-navigation";
-import { extractMatchRecord, isIndexableMatch, type MatchRecord } from "../lib/match-record";
+import { matchPagePath } from "../lib/match-navigation";
+import { extractMatchRecord, isIndexableMatch } from "../lib/match-record";
 import { applyTroyFixtureOverride, isTroyKickoffConfirmed } from "../lib/fixture-overrides";
 
 const TROY_AFFILIATE_URL: string | null = "https://bw-prm.com/generic-sport/?s1=didtroyplay&s2=troy-bet-button&p=%2Fregistration%2F&id=3uJD";
@@ -1065,7 +1065,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       return isIndexableMatch(extracted) && isPublishableMatch(extracted) ? extracted : null;
     })();
   const latestMatchHref = latestMatchRecord ? matchPagePath(latestMatchRecord.slug) : null;
-  const recentFormMatches = publishedMatches.slice(0, 5);
 
   const storedFixtures =
     Array.isArray(
@@ -1610,33 +1609,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               siteUrl={troyShareSiteUrl}
               facebookShareUrl={facebookShareUrl}
             />
-          )}
-
-          {recentFormMatches.length > 0 && (
-            <section className={styles.panel}>
-              <div className={styles.sectionTop}>
-                <h2>{t("recentForm")}</h2>
-              </div>
-              <p className={styles.sectionIntro}>{t("recentFormDescription")}</p>
-              <div className={styles.recentFormList}>
-                {recentFormMatches.map((match: MatchRecord) => (
-                  <Link
-                    className={styles.recentFormItem}
-                    href={matchPagePath(match.slug)}
-                    key={match.id}
-                  >
-                    <span className={styles.recentFormDate}>
-                      {formatDate(match.kickoff, initialLanguage)}
-                      {match.competition ? ` · ${match.competition}` : ""}
-                    </span>
-                    <strong className={styles.recentFormScore}>{matchLinkLabel(match)}</strong>
-                    <span className={styles.recentFormSummary}>
-                      {match.appearanceSummary || (match.played ? t("yes") : t("no"))}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
           )}
 
           {next && (

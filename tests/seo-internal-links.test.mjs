@@ -41,11 +41,11 @@ const catalog = [
   match({ id: 4, slug: "ireland", kickoff: "2026-11-17T19:45:00Z", home: "Ireland", away: "Kosovo", opponent: "Kosovo", competition: "UEFA Nations League", trackedTeam: "Republic of Ireland" })
 ];
 
-test("homepage links the latest scoreline and recent-form items without a permanent-page CTA", () => {
+test("homepage links the latest scoreline without a recent-form box or permanent-page CTA", () => {
   assert.match(homeSource, /latestMatchHref/);
-  assert.match(homeSource, /recentFormMatches/);
   assert.match(homeSource, /href=\{latestMatchHref\}/);
-  assert.match(homeSource, /href=\{matchPagePath\(match\.slug\)\}/);
+  assert.doesNotMatch(homeSource, /recentFormMatches/);
+  assert.doesNotMatch(homeSource, /recentForm/);
   assert.doesNotMatch(homeSource, /Open the permanent page for this match/);
   assert.match(homeSource, /https:\/\/bw-prm\.com\/generic-sport\/\?s1=didtroyplay&s2=troy-bet-button/);
   assert.match(pageSource, /title: \{ absolute: "Did Troy Parrott play\?" \}/);

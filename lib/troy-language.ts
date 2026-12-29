@@ -65,8 +65,6 @@ export const troyTranslations: Record<LanguageCode, Dictionary> = {
     dateKickoffToConfirm: "Date and kick-off time to be confirmed",
     dataUnavailable: "Data unavailable.",
     nextMatch: "Next Match",
-    recentForm: "Recent form",
-    recentFormDescription: "Last 5 completed matches",
     upcomingMatches: "Upcoming matches",
     clubFixtures: "CLUB FIXTURES",
     nationalTeamFixtures: "NATIONAL TEAM FIXTURES",
