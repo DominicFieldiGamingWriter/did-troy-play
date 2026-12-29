@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { readArchivedMatches, scheduleSeasonArchiveBackfill } from "./match-archive";
 import { getSupabaseReadOnly } from "./supabase";
-import { isPublishableMatch } from "./match-eligibility";
+import { isExcludedMatchSlug, isPublishableMatch } from "./match-eligibility";
 import {
   findMatchBySlug,
   mergeMatchRecords,
@@ -61,7 +61,7 @@ export async function getTroyMatchLookup(slug: string): Promise<{
   const match = findMatchBySlug(await readTroyMatchRecords(), slug);
   return {
     match,
-    excludedClubFriendly: Boolean(match && !isPublishableMatch(match))
+    excludedClubFriendly: Boolean((match && !isPublishableMatch(match)) || (!match && isExcludedMatchSlug(slug)))
   };
 }
 

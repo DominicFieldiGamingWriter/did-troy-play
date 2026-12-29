@@ -8,6 +8,7 @@ import { troyPersonJsonLd, troyWebsiteJsonLd } from "../../lib/json-ld";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export const metadata: Metadata = staticTroyMetadata("matches");
 
 export default async function MatchesPage() {
@@ -32,7 +33,7 @@ export default async function MatchesPage() {
                 <h2 className={styles.matchTitle}>
                   {match.home} {scoreLabel(match) || "vs"} {match.away}
                 </h2>
-                <p className={styles.summary}>{buildMatchSummary(match, "Troy Parrott", "en")}</p>
+                <p className={styles.summary}>{match.appearanceSummary || buildMatchSummary(match, "Troy Parrott", "en")}</p>
               </Link>
             </li>
           ))}

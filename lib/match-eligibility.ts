@@ -1,9 +1,25 @@
 import type { MatchRecord } from "./match-record";
 
+const TROY_BETIS_START_MS = Date.parse("2026-08-20T00:00:00.000Z");
+const TROY_AZ_START_MS = Date.parse("2026-07-01T00:00:00.000Z");
+const TROY_AZ_END_MS = Date.parse("2026-08-20T00:00:00.000Z");
+
+function isTroyClubWindowMatch(trackedTeam: string, kickoff: string): boolean {
+  const kickoffMs = Date.parse(kickoff);
+  if (!Number.isFinite(kickoffMs)) return false;
+  const team = trackedTeam.trim().toLowerCase();
+  if (team.includes("betis")) return kickoffMs >= TROY_BETIS_START_MS;
+  if (team.includes("alkmaar") || team === "az" || team.startsWith("az ")) {
+    return kickoffMs >= TROY_AZ_START_MS && kickoffMs < TROY_AZ_END_MS;
+  }
+  return true;
+}
+
 const CLUB_FRIENDLY_PATTERN =
   /(?:club\s+)?friendl(?:y|ies)|pre[-\s]?season|exhibition|friendly\s+match/i;
 const INTERNATIONAL_COMPETITION_PATTERN =
   /international|nations\s+league|world\s+cup|european\s+championship|\beuro\s*20\d{2}\b|copa\s+am[eé]rica|africa\s+cup|asian\s+cup|concacaf|\bfifa\b|uefa\s+euro/i;
+const PRESEASON_END_MS = Date.parse("2026-08-20T00:00:00.000Z");
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -53,6 +69,10 @@ function fixtureLooksFriendly(fixture: any): boolean {
   return flags.some((value) => /friendly|preseason|pre-season|exhibition/.test(value));
 }
 
+function fixtureKickoff(input: { kickoff?: string; fixture?: any }): string {
+  return text(input.kickoff) || text(input.fixture?.kickoff_at ?? input.fixture?.kickoff ?? input.fixture?.date ?? input.fixture?.time?.kickoff_at);
+}
+
 export function isSeniorInternationalMatch(input: {
   competition?: string;
   trackedTeam?: string;
@@ -81,27 +101,51 @@ export function isExcludedClubFriendly(input: {
   trackedTeamType?: string;
   home?: string;
   away?: string;
+  kickoff?: string;
   fixture?: any;
 }): boolean {
   if (isSeniorInternationalMatch(input)) return false;
   const competition = text(input.competition) || (input.fixture ? competitionTextFromFixture(input.fixture) : "");
   if (CLUB_FRIENDLY_PATTERN.test(competition)) return true;
-  return Boolean(input.fixture && fixtureLooksFriendly(input.fixture));
+  if (input.fixture && fixtureLooksFriendly(input.fixture)) return true;
+
+  const kickoff = fixtureKickoff(input);
+  const kickoffMs = Date.parse(kickoff);
+  const trackedTeam = text(input.trackedTeam) || text(input.fixture?.tracked_team_name);
+  if (/betis/i.test(trackedTeam) && !competition && Number.isFinite(kickoffMs) && kickoffMs < PRESEASON_END_MS) {
+    return true;
+  }
+  if (trackedTeam && kickoff && !isTroyClubWindowMatch(trackedTeam, kickoff)) return true;
+  return false;
 }
 
 export function isPublishableMatch(record: MatchRecord | null | undefined): record is MatchRecord {
   if (!record) return false;
+  if (!isTroyClubWindowMatch(record.trackedTeam, record.kickoff)) return false;
   return !isExcludedClubFriendly({
     competition: record.competition,
     trackedTeam: record.trackedTeam,
     home: record.home,
-    away: record.away
+    away: record.away,
+    kickoff: record.kickoff
   });
 }
 
 export function isPublishableFixture(fixture: any): boolean {
   if (!fixture) return false;
-  return !isExcludedClubFriendly({ fixture, competition: competitionTextFromFixture(fixture) });
+  const kickoff = fixtureKickoff({ fixture });
+  const trackedTeam = text(fixture?.tracked_team_name);
+  if (trackedTeam && kickoff && !isTroyClubWindowMatch(trackedTeam, kickoff)) return false;
+  return !isExcludedClubFriendly({ fixture, competition: competitionTextFromFixture(fixture), kickoff, trackedTeam });
+}
+
+export function isExcludedMatchSlug(slug: string): boolean {
+  const decoded = decodeURIComponent(slug).trim().toLowerCase();
+  const date = decoded.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  if (date < "2026-08-20" && decoded.includes("real-betis")) return true;
+  if (date >= "2026-08-20" && (decoded.includes("az-alkmaar") || decoded.includes("jong-az"))) return true;
+  return false;
 }
 
 export function fixtureFromMatchRecord(record: MatchRecord): any {

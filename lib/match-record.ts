@@ -18,6 +18,7 @@ export type MatchRecord = {
   redCards: number;
   appearanceSummary: string;
   statusType: string;
+  appearanceVersion?: number;
 };
 
 export type SeasonStats = {
@@ -87,7 +88,7 @@ function scoreValue(fixture: any, side: "home" | "away"): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function competitionName(fixture: any): string {
+export function competitionName(fixture: any): string {
   const candidates = [
     fixture?.league?.name,
     fixture?.competition?.name,
@@ -95,11 +96,20 @@ function competitionName(fixture: any): string {
     fixture?.league_name,
     fixture?.competition_name,
     fixture?.tournament_name,
+    fixture?.league?.title,
+    fixture?.competition?.title,
+    fixture?.event?.league?.name,
+    fixture?.event?.competition?.name,
     typeof fixture?.league === "string" ? fixture.league : null,
     typeof fixture?.competition === "string" ? fixture.competition : null
   ];
   const name = candidates.find((value) => typeof value === "string" && value.trim());
   return typeof name === "string" ? name.trim() : "";
+}
+
+export function leagueIdOf(fixture: any): number {
+  const id = Number(fixture?.league_id ?? fixture?.league?.id ?? fixture?.competition_id ?? fixture?.competition?.id ?? fixture?.tournament_id);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 function slugify(value: string): string {
@@ -190,7 +200,31 @@ export function extractMatchRecord(
 
   const status = fixture?.player_status ?? fallbackStatus ?? null;
   const appearance = appearanceOf(fixture, status);
-  const played = status?.played === true || appearance?.minutes > 0;
+  const incidentGoals = playerId
+    ? incidentsOf(fixture).filter(
+        (incident) =>
+          incident?.type === "goal" &&
+          Number(incident?.player_id) === playerId &&
+          !isOwnGoal(incident)
+      ).length
+    : 0;
+  const incidentAssists = playerId
+    ? incidentsOf(fixture).filter(
+        (incident) => incident?.type === "goal" && Number(incident?.assist_id) === playerId
+      ).length
+    : 0;
+  const incidentYellow = playerId
+    ? playerIncidentCount(fixture, playerId, (incident) => incident?.type === "card" && isYellowCard(incident))
+    : 0;
+  const incidentRed = playerId
+    ? playerIncidentCount(
+        fixture,
+        playerId,
+        (incident) => (incident?.type === "card" || incident?.is_red_card === true) && isRedCard(incident)
+      )
+    : 0;
+  const contributed = incidentGoals > 0 || incidentAssists > 0 || incidentYellow > 0 || incidentRed > 0;
+  const played = status?.played === true || appearance?.minutes > 0 || contributed;
   const started =
     appearance?.started === true
       ? true
@@ -198,7 +232,9 @@ export function extractMatchRecord(
         ? false
         : status?.type === "started"
           ? true
-          : null;
+          : played
+            ? true
+            : null;
   const minutesRaw = appearance?.minutes;
   const minutes =
     minutesRaw === null || minutesRaw === undefined || minutesRaw === ""
@@ -216,29 +252,12 @@ export function extractMatchRecord(
         ? home
         : "";
 
-  const goals = playerId
-    ? incidentsOf(fixture).filter(
-        (incident) =>
-          incident?.type === "goal" &&
-          Number(incident?.player_id) === playerId &&
-          !isOwnGoal(incident)
-      ).length
-    : 0;
-  const assists = playerId
-    ? incidentsOf(fixture).filter(
-        (incident) => incident?.type === "goal" && Number(incident?.assist_id) === playerId
-      ).length
-    : 0;
-  const yellowCards = playerId
-    ? playerIncidentCount(fixture, playerId, (incident) => incident?.type === "card" && isYellowCard(incident))
-    : 0;
-  const redCards = playerId
-    ? playerIncidentCount(
-        fixture,
-        playerId,
-        (incident) => (incident?.type === "card" || incident?.is_red_card === true) && isRedCard(incident)
-      )
-    : 0;
+  const goals = played ? incidentGoals : 0;
+  const assists = played ? incidentAssists : 0;
+  const yellowCards = played ? incidentYellow : 0;
+  const redCards = played ? incidentRed : 0;
+  const statusType = String(status?.type ?? (played ? (started ? "started" : "substitute") : "")).trim();
+  const appearanceSummary = String(appearance?.summary ?? status?.summary ?? status?.label ?? "").trim();
 
   const record: MatchRecord = {
     id,
@@ -258,8 +277,9 @@ export function extractMatchRecord(
     assists,
     yellowCards,
     redCards,
-    appearanceSummary: String(appearance?.summary ?? status?.summary ?? status?.label ?? "").trim(),
-    statusType: String(status?.type ?? "").trim()
+    appearanceSummary,
+    statusType,
+    appearanceVersion: Number(fixture?.appearanceVersion ?? appearance?.appearanceVersion ?? 0) || undefined
   };
   record.slug = matchSlug(record);
   return record;
@@ -279,12 +299,16 @@ export function mergeMatchRecords(records: Array<MatchRecord | null | undefined>
       byId.set(record.id, record);
       continue;
     }
-    byId.set(record.id, {
+    const currentVersion = Number(current.appearanceVersion ?? 0);
+    const nextVersion = Number(record.appearanceVersion ?? 0);
+    const preferred = nextVersion > currentVersion ? record : currentVersion > nextVersion ? current : {
       ...current,
       ...record,
       appearanceSummary: record.appearanceSummary || current.appearanceSummary,
-      minutes: record.minutes ?? current.minutes
-    });
+      minutes: record.minutes ?? current.minutes,
+      competition: record.competition || current.competition
+    };
+    byId.set(record.id, preferred);
   }
   return [...byId.values()].sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff));
 }
@@ -386,6 +410,13 @@ export function buildMatchSummary(
     return `${playerName} ${appearance} en ${match}${extras.length ? `. ${extras.join(", ")}.` : "."}`;
   }
 
+  const cleanLabel = /^(Started|Came off the bench|Unused substitute|Not in the squad|Status unknown|Injured|Suspended)\b/.test(record.appearanceSummary)
+    ? record.appearanceSummary
+    : "";
+  if (cleanLabel) {
+    return `${playerName} in ${match}. ${cleanLabel}.`;
+  }
+
   const appearance = !record.played
     ? record.statusType === "injured" || /injur/i.test(record.appearanceSummary)
       ? "was injured"
@@ -395,17 +426,19 @@ export function buildMatchSummary(
           ? "was not in the squad"
           : record.statusType === "unused_substitute" || /unused|didn't come on/i.test(record.appearanceSummary)
             ? "was an unused substitute"
-            : "did not play"
+            : record.statusType === "status_unknown" || /status unknown/i.test(record.appearanceSummary)
+              ? "has an unknown squad status"
+              : "did not play"
     : record.started
       ? "started"
       : "came off the bench";
   const extras = [
-    minutes !== null ? `${minutes} minutes` : null,
-    record.goals ? `${record.goals} goal${record.goals === 1 ? "" : "s"}` : null,
-    record.assists ? `${record.assists} assist${record.assists === 1 ? "" : "s"}` : null,
-    record.redCards ? "a red card" : record.yellowCards ? "a yellow card" : null
+    record.played && minutes !== null ? `${minutes} minutes` : null,
+    record.played && record.goals ? `${record.goals} goal${record.goals === 1 ? "" : "s"}` : null,
+    record.played && record.assists ? `${record.assists} assist${record.assists === 1 ? "" : "s"}` : null,
+    record.played && record.redCards ? "a red card" : record.played && record.yellowCards ? "a yellow card" : null
   ].filter(Boolean);
-  return `${playerName} ${appearance} in ${match}${extras.length ? `. Recorded ${extras.join(", ")}.` : "."}`;
+  return `${playerName} ${appearance} in ${match}${extras.length ? `. ${extras.join(", ")}.` : "."}`;
 }
 
 export function asCompletedMatchList(value: unknown): MatchRecord[] {

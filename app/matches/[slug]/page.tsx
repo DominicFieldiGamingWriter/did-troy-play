@@ -8,6 +8,7 @@ import { matchPageUrl, troyPersonJsonLd, troySportsEventJsonLd } from "../../../
 import { troyPageMetadata } from "../../../lib/page-metadata";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function generateMetadata({
   params
@@ -44,7 +45,8 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
       <h1 className={styles.pageTitle}>
         Did Troy play? {match.home} {scoreLabel(match) || "vs"} {match.away}
       </h1>
-      <p className={styles.lead}>{summary}</p>
+      <p className={styles.lead}>{match.appearanceSummary || summary}</p>
+      {match.competition ? <p className={styles.summary}>Competition: {match.competition}</p> : null}
       <div className={styles.detailGrid}>
         <div className={styles.stat}><strong>{match.played ? "Yes" : "No"}</strong><span>Played</span></div>
         <div className={styles.stat}><strong>{match.started === true ? "Yes" : match.started === false ? "No" : "—"}</strong><span>Started</span></div>

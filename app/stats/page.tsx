@@ -8,6 +8,7 @@ import { troyPersonJsonLd } from "../../lib/json-ld";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export const metadata: Metadata = staticTroyMetadata("stats");
 
 export default async function StatsPage() {

@@ -2,6 +2,7 @@ import {
   findTeam,
   getFixtureIncidents,
   getFixturePlayerStats,
+  getLeagueById,
   getLineups,
   getPlayer,
   getSeasonFinishedFixtures,
@@ -10,15 +11,26 @@ import {
 import { isFinalFixture } from "./fixture-lifecycle";
 import {
   compactMatchRecord,
+  competitionName,
   extractMatchRecord,
   fixtureKickoff,
   isIndexableMatch,
+  leagueIdOf,
   mergeMatchRecords,
   seasonStartIso,
   type MatchRecord
 } from "./match-record";
-import { classifyAppearance, previousClubCandidates, pruneSeasonArchive, type TeamSource } from "./match-archive-logic";
-import { isPublishableFixture, isPublishableMatch } from "./match-eligibility";
+import {
+  APPEARANCE_VERSION,
+  classifyAppearance,
+  formatAppearanceLabel,
+  needsAppearanceRewrite,
+  previousClubCandidates,
+  pruneSeasonArchive,
+  selectSeniorClubTeam,
+  type TeamSource
+} from "./match-archive-logic";
+import { competitionTextFromFixture, isPublishableFixture, isPublishableMatch } from "./match-eligibility";
 import { getSupabaseReadOnly } from "./supabase";
 
 const ARCHIVE_TABLE = "troy_match_archive";
@@ -41,14 +53,29 @@ function missingRelation(error: any): boolean {
   return /troy_match_archive|schema cache|does not exist|Could not find the table/i.test(message);
 }
 
+async function resolveCompetition(fixture: any): Promise<string> {
+  const existing = competitionName(fixture) || competitionTextFromFixture(fixture);
+  if (existing) return existing;
+  const leagueId = leagueIdOf(fixture);
+  if (!leagueId) return "";
+  try {
+    const league = await getLeagueById(leagueId);
+    return String(league?.name ?? league?.title ?? "").trim();
+  } catch (error) {
+    console.error("Competition lookup failed:", error);
+    return "";
+  }
+}
+
 async function enrichFixture(fixture: any, playerId: number, source: TeamSource) {
   const eventId = Number(fixture?.id ?? fixture?.event_id);
   if (!Number.isSafeInteger(eventId) || eventId <= 0) return null;
 
-  const [lineupsResult, statsResult, incidentsResult] = await Promise.allSettled([
-    getLineups(eventId),
-    getFixturePlayerStats(eventId),
-    getFixtureIncidents(eventId)
+  const [lineupsResult, statsResult, incidentsResult, competition] = await Promise.all([
+    getLineups(eventId).then((value) => ({ status: "fulfilled" as const, value })).catch(() => ({ status: "rejected" as const, value: null })),
+    getFixturePlayerStats(eventId).then((value) => ({ status: "fulfilled" as const, value })).catch(() => ({ status: "rejected" as const, value: [] })),
+    getFixtureIncidents(eventId).then((value) => ({ status: "fulfilled" as const, value })).catch(() => ({ status: "rejected" as const, value: [] })),
+    resolveCompetition(fixture)
   ]);
 
   const lineups = lineupsResult.status === "fulfilled" ? lineupsResult.value : null;
@@ -56,39 +83,84 @@ async function enrichFixture(fixture: any, playerId: number, source: TeamSource)
   const incidents = incidentsResult.status === "fulfilled" ? incidentsResult.value : [];
   if (!lineups && incidents.length === 0 && playerStats.length === 0) return null;
 
-  const appearance = classifyAppearance(lineups, Array.isArray(playerStats) ? playerStats : [playerStats], incidents, playerId);
+  const appearance = classifyAppearance(
+    lineups,
+    Array.isArray(playerStats) ? playerStats : [playerStats],
+    incidents,
+    playerId,
+    { trackedTeamId: source.teamId, trackedTeamName: source.teamName }
+  );
+  const goals = appearance.played
+    ? incidents.filter((incident: any) => incident?.type === "goal" && Number(incident?.player_id) === playerId && incident?.is_own_goal !== true).length
+    : 0;
+  const assists = appearance.played
+    ? incidents.filter((incident: any) => incident?.type === "goal" && Number(incident?.assist_id) === playerId).length
+    : 0;
+  const summary = formatAppearanceLabel({
+    played: appearance.played,
+    started: appearance.started,
+    minutes: appearance.minutes,
+    goals,
+    assists,
+    statusType: appearance.type
+  });
   const enriched = {
     ...fixture,
+    competition,
+    competition_name: competition,
+    league_name: competition || fixture?.league_name,
     tracked_team_id: source.teamId,
     tracked_team_name: source.teamName,
     tracked_team_type: source.teamType === "national" ? "national" : "club",
     incidents,
+    appearanceVersion: APPEARANCE_VERSION,
     player_status: {
       played: appearance.played,
       type: appearance.type,
       appearance: {
         started: appearance.started,
         minutes: appearance.minutes,
-        summary: appearance.summary
+        summary,
+        appearanceVersion: APPEARANCE_VERSION
       }
     }
   };
 
-  return extractMatchRecord(enriched, enriched.player_status, playerId);
+  const record = extractMatchRecord(enriched, enriched.player_status, playerId);
+  if (!record) return null;
+  return {
+    ...record,
+    competition: competition || record.competition,
+    appearanceSummary: summary,
+    statusType: appearance.type,
+    played: appearance.played,
+    started: appearance.played ? appearance.started : false,
+    minutes: appearance.minutes,
+    goals: appearance.played ? record.goals : 0,
+    assists: appearance.played ? record.assists : 0,
+    yellowCards: appearance.played ? record.yellowCards : 0,
+    redCards: appearance.played ? record.redCards : 0,
+    appearanceVersion: APPEARANCE_VERSION
+  };
 }
 
 async function resolvePreviousClubs(player: any, currentTeamId: number, currentTeamName: string): Promise<TeamSource[]> {
   const fromProfile = previousClubCandidates(player, currentTeamId);
-  if (fromProfile.length > 0) return fromProfile;
+  if (fromProfile.length > 0) {
+    const senior = fromProfile.find((club) => /alkmaar|\baz\b/i.test(club.teamName)) ?? fromProfile[0];
+    if (senior) return [senior];
+  }
 
   // Troy started 2026-27 at AZ Alkmaar before joining Real Betis on 20 August 2026.
   if (/betis/i.test(currentTeamName) || currentTeamId === TROY_CLUB_ID) {
     try {
-      const teams = await findTeam(TROY_PREVIOUS_CLUB_NAME);
-      const az = teams.find((team: any) => /\baz\b|alkmaar/i.test(String(team?.name ?? "")));
-      const teamId = positiveId(az);
-      if (teamId && teamId !== currentTeamId) {
-        return [{ teamId, teamName: String(az?.name ?? TROY_PREVIOUS_CLUB_NAME), teamType: "previous_club" }];
+      const teams = [
+        ...(await findTeam(TROY_PREVIOUS_CLUB_NAME)),
+        ...(await findTeam("AZ"))
+      ];
+      const az = selectSeniorClubTeam(teams, TROY_PREVIOUS_CLUB_NAME);
+      if (az && az.teamId !== currentTeamId) {
+        return [{ teamId: az.teamId, teamName: az.teamName || TROY_PREVIOUS_CLUB_NAME, teamType: "previous_club" }];
       }
     } catch (error) {
       console.error("Previous club lookup failed:", error);
@@ -175,6 +247,12 @@ async function archiveUpdatedRecently(withinMs = 5 * 60_000): Promise<boolean> {
   }
 }
 
+async function archiveNeedsRewrite(): Promise<boolean> {
+  const existing = await readArchivedMatches();
+  if (existing.length === 0) return true;
+  return existing.some((record) => needsAppearanceRewrite(record) || !isPublishableMatch(record));
+}
+
 let lastBackgroundAttemptMs = 0;
 
 export function scheduleSeasonArchiveBackfill() {
@@ -185,8 +263,10 @@ export function scheduleSeasonArchiveBackfill() {
 
   const run = async () => {
     try {
-      if (await archiveUpdatedRecently()) return;
-      await runSeasonMatchArchiveBackfill();
+      const rewrite = await archiveNeedsRewrite();
+      if (!rewrite && await archiveUpdatedRecently()) return;
+      if (rewrite) await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000);
+      else await runSeasonMatchArchiveBackfill();
     } catch (error) {
       console.error("Background Troy match archive backfill failed:", error);
     }
@@ -206,13 +286,13 @@ export async function backfillSeasonMatchArchive(
   const batchSize = options.batchSize ?? BACKFILL_BATCH_SIZE;
   const { playerId, sources, seasonStart } = await collectSeasonSources(snapshot);
   const seasonStartMs = Date.parse(seasonStart);
+  const existingById = new Map((options.existing ?? []).map((record) => [record.id, record]));
   const archived = mergeMatchRecords([
-    extractMatchRecord(snapshot?.last_fixture, snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match, playerId),
     ...(options.existing ?? []),
+    extractMatchRecord(snapshot?.last_fixture, snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match, playerId),
     ...(Array.isArray(snapshot?.player_status?.completed_matches) ? snapshot.player_status.completed_matches : [])
   ]).filter((record) => Date.parse(record.kickoff) >= seasonStartMs);
 
-  const known = new Set(archived.map((record) => record.id));
   const pending: Array<{ fixture: any; source: TeamSource }> = [];
   const sourceCounts: Record<string, number> = {};
 
@@ -228,22 +308,21 @@ export async function backfillSeasonMatchArchive(
     for (const fixture of fixtures) {
       const id = Number(fixture?.id ?? fixture?.event_id);
       const kickoff = fixtureKickoff(fixture);
-      if (!id || known.has(id) || !isFinalFixture(fixture) || !kickoff || Date.parse(kickoff) < seasonStartMs) continue;
-      if (!isPublishableFixture({
+      if (!id || !isFinalFixture(fixture) || !kickoff || Date.parse(kickoff) < seasonStartMs) continue;
+      const competition = await resolveCompetition(fixture);
+      const tagged = {
         ...fixture,
+        competition,
+        competition_name: competition,
+        league_name: competition || fixture?.league_name,
         tracked_team_id: source.teamId,
         tracked_team_name: source.teamName,
         tracked_team_type: source.teamType === "national" ? "national" : "club"
-      })) continue;
-      pending.push({
-        fixture: {
-          ...fixture,
-          tracked_team_id: source.teamId,
-          tracked_team_name: source.teamName,
-          tracked_team_type: source.teamType === "national" ? "national" : "club"
-        },
-        source
-      });
+      };
+      if (!isPublishableFixture(tagged)) continue;
+      const existing = existingById.get(id);
+      if (existing && !needsAppearanceRewrite(existing) && existing.competition) continue;
+      pending.push({ fixture: tagged, source });
     }
   }
 
@@ -254,7 +333,6 @@ export async function backfillSeasonMatchArchive(
       const record = await enrichFixture(item.fixture, playerId, item.source);
       if (isIndexableMatch(record) && isPublishableMatch(record)) {
         additions.push(compactMatchRecord(record));
-        known.add(record.id);
       } else {
         skipped.push(Number(item.fixture?.id ?? item.fixture?.event_id));
       }
@@ -264,7 +342,9 @@ export async function backfillSeasonMatchArchive(
     }
   }
 
-  const matches = pruneSeasonArchive(mergeMatchRecords([...archived, ...additions]), sources)
+  const rewrittenIds = new Set(additions.map((record) => record.id));
+  const retained = archived.filter((record) => !rewrittenIds.has(record.id));
+  const matches = pruneSeasonArchive(mergeMatchRecords([...retained, ...additions]), sources)
     .filter((record) => Date.parse(record.kickoff) >= seasonStartMs)
     .filter(isPublishableMatch)
     .slice(0, ARCHIVE_LIMIT);
@@ -289,8 +369,7 @@ export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_S
 
   const existing = await readArchivedMatches();
   const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
-  const excludedExisting = existing.filter((record) => !isPublishableMatch(record));
-  await saveArchivedMatches([...result.matches, ...excludedExisting]);
+  await saveArchivedMatches(result.matches);
   return result;
 }
 

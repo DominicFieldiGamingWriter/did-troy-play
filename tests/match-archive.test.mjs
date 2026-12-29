@@ -1,9 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classifyAppearance, previousClubCandidates, pruneSeasonArchive } from "../lib/match-archive-logic.ts";
-import { isExcludedClubFriendly, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility.ts";
-import { buildMatchSummary } from "../lib/match-record.ts";
+import {
+  classifyAppearance,
+  deriveAppearanceMinutes,
+  previousClubCandidates,
+  pruneSeasonArchive,
+  selectSeniorClubTeam
+} from "../lib/match-archive-logic.ts";
+import {
+  isExcludedClubFriendly,
+  isExcludedMatchSlug,
+  isPublishableFixture,
+  isPublishableMatch
+} from "../lib/match-eligibility.ts";
+import { buildMatchSummary, extractMatchRecord } from "../lib/match-record.ts";
+
+function player(id) {
+  return { player: { id, name: `Player ${id}` } };
+}
+
+function completeSheet(troyRole) {
+  const starters = Array.from({ length: 11 }, (_, index) => player(index + 1));
+  const substitutes = [player(20), player(21), player(5487)];
+  if (troyRole === "starter") {
+    starters[10] = player(5487);
+    substitutes[2] = player(22);
+  } else if (troyRole === "absent") {
+    substitutes[2] = player(22);
+  }
+  return { players: starters, substitutes };
+}
 
 test("classifies unused substitutes, missing players and injuries from lineup data", () => {
   const unused = classifyAppearance({
@@ -14,6 +41,7 @@ test("classifies unused substitutes, missing players and injuries from lineup da
   }, [], [], 5487);
   assert.equal(unused.type, "unused_substitute");
   assert.equal(unused.played, false);
+  assert.equal(unused.summary, "Unused substitute");
 
   const missing = classifyAppearance({
     lineups: [{
@@ -24,13 +52,132 @@ test("classifies unused substitutes, missing players and injuries from lineup da
   }, [], [], 5487);
   assert.equal(missing.type, "injured");
 
-  const absent = classifyAppearance({
+  const incompleteAbsent = classifyAppearance({
     lineups: [{
       starting_xi: [{ player: { id: 1 } }],
       substitutes: [{ player: { id: 2 } }]
     }]
   }, [], [], 5487);
-  assert.equal(absent.type, "not_selected");
+  assert.equal(incompleteAbsent.type, "status_unknown");
+  assert.equal(incompleteAbsent.summary, "Status unknown");
+});
+
+test("parses BSD nested home/away lineups and substitutes", () => {
+  const started = classifyAppearance({
+    lineup_status: "confirmed",
+    lineups: {
+      home: { team: { id: 729, name: "Ireland" }, ...completeSheet("starter") },
+      away: { team: { id: 1, name: "Kosovo" }, ...completeSheet("absent") }
+    }
+  }, [], [], 5487, { trackedTeamId: 729, trackedTeamName: "Republic of Ireland" });
+  assert.equal(started.played, true);
+  assert.equal(started.started, true);
+  assert.equal(started.minutes, 90);
+  assert.equal(started.summary, "Started · 90 mins");
+
+  const bench = classifyAppearance({
+    lineups: [{
+      lineups: {
+        home: { team: { id: 56, name: "Real Betis" }, ...completeSheet("bench") },
+        away: { team: { id: 2, name: "Athletic Club" }, ...completeSheet("absent") }
+      }
+    }]
+  }, [], [{ type: "substitution", player_in_id: 5487, player_out_id: 9, minute: 72 }], 5487, {
+    trackedTeamId: 56,
+    trackedTeamName: "Real Betis"
+  });
+  assert.equal(bench.played, true);
+  assert.equal(bench.started, false);
+  assert.equal(bench.minutes, 18);
+  assert.equal(bench.summary, "Came off the bench · 18 mins");
+});
+
+test("treats a goal as proof Troy played even when the nested sheet missed him", () => {
+  const appearance = classifyAppearance({
+    lineups: {
+      home: { team: { id: 729, name: "Ireland" }, ...completeSheet("absent") },
+      away: { team: { id: 3, name: "Kosovo" }, ...completeSheet("absent") }
+    }
+  }, [], [{ type: "goal", player_id: 5487, minute: 14 }], 5487, {
+    trackedTeamId: 729,
+    trackedTeamName: "Republic of Ireland"
+  });
+  assert.equal(appearance.played, true);
+  assert.equal(appearance.started, true);
+
+  const record = extractMatchRecord({
+    id: 212733,
+    date: "2026-11-17T19:45:00Z",
+    home: { name: "Ireland" },
+    away: { name: "Kosovo" },
+    tracked_team_name: "Republic of Ireland",
+    incidents: [{ type: "goal", player_id: 5487, minute: 14 }, { type: "goal", player_id: 5487, minute: 67 }],
+    player_status: {
+      played: false,
+      type: "not_selected",
+      appearance: { started: false, minutes: 0, summary: "Not in the squad." }
+    }
+  }, null, 5487);
+  assert.equal(record.played, true);
+  assert.equal(record.goals, 2);
+});
+
+test("derives minutes from start, substitution and red-card incidents", () => {
+  assert.equal(deriveAppearanceMinutes({
+    played: true,
+    started: true,
+    statsMinutes: null,
+    subbedOnMinute: null,
+    subbedOffMinute: null,
+    sentOffMinute: null
+  }), 90);
+  assert.equal(deriveAppearanceMinutes({
+    played: true,
+    started: true,
+    statsMinutes: null,
+    subbedOnMinute: null,
+    subbedOffMinute: 72,
+    sentOffMinute: null
+  }), 72);
+  assert.equal(deriveAppearanceMinutes({
+    played: true,
+    started: false,
+    statsMinutes: null,
+    subbedOnMinute: 72,
+    subbedOffMinute: null,
+    sentOffMinute: null
+  }), 18);
+
+  const subbedOff = classifyAppearance({
+    lineups: {
+      home: { team: { id: 729, name: "Ireland" }, ...completeSheet("starter") },
+      away: { team: { id: 4, name: "Israel" }, ...completeSheet("absent") }
+    }
+  }, [], [{ type: "substitution", player_out_id: 5487, player_in_id: 30, minute: 72 }], 5487, {
+    trackedTeamId: 729,
+    trackedTeamName: "Ireland"
+  });
+  assert.equal(subbedOff.minutes, 72);
+  assert.equal(subbedOff.summary, "Started · 72 mins");
+});
+
+test("never credits goals or assists on a confirmed non-appearance", () => {
+  const record = extractMatchRecord({
+    id: 1,
+    date: "2026-12-15T18:00:00Z",
+    home: { name: "Zamora CF" },
+    away: { name: "Real Betis" },
+    tracked_team_name: "Real Betis",
+    incidents: [],
+    player_status: {
+      played: false,
+      type: "not_selected",
+      appearance: { started: false, minutes: 0, summary: "Not in the squad" }
+    }
+  }, null, 5487);
+  assert.equal(record.played, false);
+  assert.equal(record.goals, 0);
+  assert.equal(record.assists, 0);
 });
 
 test("reads a previous club from the player profile and ignores the current club", () => {
@@ -39,6 +186,16 @@ test("reads a previous club from the player profile and ignores the current club
     team: { id: 56, name: "Real Betis" }
   }, 56);
   assert.deepEqual(clubs, [{ teamId: 10, teamName: "AZ Alkmaar", teamType: "previous_club" }]);
+});
+
+test("selects senior AZ Alkmaar and rejects U19 or Jong AZ", () => {
+  const selected = selectSeniorClubTeam([
+    { id: 101, name: "AZ Alkmaar U19" },
+    { id: 102, name: "Jong AZ" },
+    { id: 103, name: "AZ Alkmaar" }
+  ], "AZ Alkmaar");
+  assert.deepEqual(selected, { teamId: 103, teamName: "AZ Alkmaar" });
+  assert.equal(selectSeniorClubTeam([{ id: 101, name: "AZ Alkmaar U19" }], "AZ Alkmaar"), null);
 });
 
 test("drops current-club matches from before the player joined and previous-club matches after the move", () => {
@@ -63,13 +220,36 @@ test("excludes club friendlies and preseason games while keeping official and Ir
     home: "Real Betis",
     away: "Sevilla"
   }), true);
+  assert.equal(isExcludedClubFriendly({
+    competition: "",
+    trackedTeam: "Real Betis",
+    home: "Sportfreunde Lotte",
+    away: "Real Betis",
+    kickoff: "2026-07-18T13:30:00Z"
+  }), true);
   assert.equal(isPublishableFixture({
     league: { name: "Pre-Season" },
     home: { name: "AZ Alkmaar" },
     away: { name: "Utrecht" },
     tracked_team_name: "AZ Alkmaar",
-    tracked_team_type: "club"
+    tracked_team_type: "club",
+    date: "2026-07-20T18:00:00Z"
   }), false);
+  assert.equal(isPublishableFixture({
+    league: { name: "Eredivisie" },
+    home: { name: "AZ Alkmaar" },
+    away: { name: "ADO Den Haag" },
+    tracked_team_name: "AZ Alkmaar",
+    tracked_team_type: "club",
+    date: "2026-08-08T18:00:00Z"
+  }), true);
+  assert.equal(isPublishableFixture({
+    home: { name: "AZ Alkmaar" },
+    away: { name: "ADO Den Haag" },
+    tracked_team_name: "AZ Alkmaar",
+    tracked_team_type: "club",
+    date: "2026-08-08T18:00:00Z"
+  }), true);
   assert.equal(isPublishableMatch({
     id: 1,
     slug: "ireland-friendly",
@@ -88,7 +268,7 @@ test("excludes club friendlies and preseason games while keeping official and Ir
     assists: 1,
     yellowCards: 0,
     redCards: 0,
-    appearanceSummary: "Started.",
+    appearanceSummary: "Started · 90 mins, 1 assist",
     statusType: "started"
   }), true);
   assert.equal(isPublishableMatch({
@@ -109,16 +289,39 @@ test("excludes club friendlies and preseason games while keeping official and Ir
     assists: 0,
     yellowCards: 0,
     redCards: 0,
-    appearanceSummary: "Came on.",
+    appearanceSummary: "Came off the bench · 18 mins",
     statusType: "substitute"
   }), true);
+  assert.equal(isPublishableMatch({
+    id: 580469,
+    slug: "2026-08-15-inter-vs-real-betis-580469",
+    kickoff: "2026-08-15T17:30:00Z",
+    home: "Inter",
+    away: "Real Betis",
+    homeScore: 1,
+    awayScore: 0,
+    competition: "",
+    trackedTeam: "Real Betis",
+    opponent: "Inter",
+    played: false,
+    started: false,
+    minutes: 0,
+    goals: 0,
+    assists: 0,
+    yellowCards: 0,
+    redCards: 0,
+    appearanceSummary: "Not in the squad",
+    statusType: "not_selected"
+  }), false);
+  assert.equal(isExcludedMatchSlug("2026-08-15-inter-vs-real-betis-580469"), true);
+  assert.equal(isExcludedMatchSlug("2026-08-21-real-betis-vs-real-sociedad-213538"), false);
 });
 
 test("keeps the owner SQL script idempotent and keyed to the writer-token placeholder", () => {
   const sql = readFileSync(new URL("../supabase/setup-troy-archive.sql", import.meta.url), "utf8");
   assert.match(sql, /__WRITER_TOKEN_SHA256__/);
   assert.match(sql, /create table if not exists public\.troy_match_archive/);
-  assert.match(sql, /on conflict \(id\) do update/);
+  assert.match(sql, /on conflict \(fixture_id, kickoff_at\) do update/);
   assert.doesNotMatch(sql, /TROY_DATA_PROXY_TOKEN/);
 });
 
@@ -127,7 +330,7 @@ test("describes unused substitutes and injuries truthfully", () => {
     played: false,
     started: false,
     statusType: "unused_substitute",
-    appearanceSummary: "Didn't start. Didn't come on.",
+    appearanceSummary: "Unused substitute",
     home: "Real Betis",
     away: "Villarreal",
     homeScore: 2,
@@ -137,5 +340,5 @@ test("describes unused substitutes and injuries truthfully", () => {
     assists: 0,
     yellowCards: 0,
     redCards: 0
-  }, "Troy Parrott", "en"), /unused substitute/);
+  }, "Troy Parrott", "en"), /Unused substitute/);
 });
