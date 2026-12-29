@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { LanguageProvider } from "./language";
 import { getTroyTranslation, type LanguageCode } from "../lib/troy-language";
 import ShareWidget from "./share-widget";
@@ -8,8 +9,10 @@ import styles from "./mockup/mockup.module.css";
 import { filterUpcomingFixtures, groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
-import { fixtureFromMatchRecord, isPublishableFixture } from "../lib/match-eligibility";
+import { fixtureFromMatchRecord, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility";
 import { getTroyMatches } from "../lib/match-catalog";
+import { matchLinkLabel, matchPagePath } from "../lib/match-navigation";
+import { extractMatchRecord, isIndexableMatch, type MatchRecord } from "../lib/match-record";
 
 const TROY_AFFILIATE_URL: string | null = "https://bw-prm.com/generic-sport/?s1=didtroyplay&s2=troy-bet-button&p=%2Fregistration%2F&id=3uJD";
 const ODDS_AFFILIATE_URL: string | null = TROY_AFFILIATE_URL;
@@ -1050,6 +1053,19 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
     : publishedMatches[0]
       ? fixtureFromMatchRecord(publishedMatches[0])
       : null;
+  const latestFixtureId = Number(lastFixture?.id ?? lastFixture?.event_id);
+  const latestMatchRecord =
+    publishedMatches.find((match) => match.id === latestFixtureId) ??
+    (() => {
+      const extracted = extractMatchRecord(
+        lastFixture,
+        lastFixture?.player_status ?? data.player_status?.latest_match ?? null,
+        Number(data.player_id) || 0
+      );
+      return isIndexableMatch(extracted) && isPublishableMatch(extracted) ? extracted : null;
+    })();
+  const latestMatchHref = latestMatchRecord ? matchPagePath(latestMatchRecord.slug) : null;
+  const recentFormMatches = publishedMatches.slice(0, 5);
 
   const storedFixtures =
     Array.isArray(
@@ -1438,23 +1454,48 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
             <section className={styles.panel}>
               <div className={styles.cardHeader}>
                 <div>
-                  <h2 className={styles.panelHeading}>{t("mostRecentMatch")}</h2>
+                  <h2 className={styles.panelHeading}>
+                    {latestMatchHref ? (
+                      <Link className={styles.inlineMatchLink} href={latestMatchHref}>
+                        {t("mostRecentMatch")}
+                      </Link>
+                    ) : (
+                      t("mostRecentMatch")
+                    )}
+                  </h2>
                   <div className={styles.cardDetail}>
                     {latestDate ? formatDate(latestDate, initialLanguage) : t("dateUnavailable")}
                   </div>
                 </div>
               </div>
-              <div className={styles.scoreline + " " + styles.prominentTeams}>
-                <div className={styles.team}>
-                  <strong>{teamName(lastFixture, "home")}</strong>
+              {latestMatchHref ? (
+                <Link
+                  className={`${styles.scoreline} ${styles.prominentTeams} ${styles.inlineMatchLink}`}
+                  href={latestMatchHref}
+                >
+                  <div className={styles.team}>
+                    <strong>{teamName(lastFixture, "home")}</strong>
+                  </div>
+                  <strong className={styles.score}>
+                    {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
+                  </strong>
+                  <div className={styles.teamRight}>
+                    <strong>{teamName(lastFixture, "away")}</strong>
+                  </div>
+                </Link>
+              ) : (
+                <div className={styles.scoreline + " " + styles.prominentTeams}>
+                  <div className={styles.team}>
+                    <strong>{teamName(lastFixture, "home")}</strong>
+                  </div>
+                  <strong className={styles.score}>
+                    {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
+                  </strong>
+                  <div className={styles.teamRight}>
+                    <strong>{teamName(lastFixture, "away")}</strong>
+                  </div>
                 </div>
-                <strong className={styles.score}>
-                  {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
-                </strong>
-                <div className={styles.teamRight}>
-                  <strong>{teamName(lastFixture, "away")}</strong>
-                </div>
-              </div>
+              )}
 
               <div className={styles.matchDetails}>
                 <div className={styles.matchDetailCard}>
@@ -1567,6 +1608,33 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               siteUrl={troyShareSiteUrl}
               facebookShareUrl={facebookShareUrl}
             />
+          )}
+
+          {recentFormMatches.length > 0 && (
+            <section className={styles.panel}>
+              <div className={styles.sectionTop}>
+                <h2>{t("recentForm")}</h2>
+              </div>
+              <p className={styles.sectionIntro}>{t("recentFormDescription")}</p>
+              <div className={styles.recentFormList}>
+                {recentFormMatches.map((match: MatchRecord) => (
+                  <Link
+                    className={styles.recentFormItem}
+                    href={matchPagePath(match.slug)}
+                    key={match.id}
+                  >
+                    <span className={styles.recentFormDate}>
+                      {formatDate(match.kickoff, initialLanguage)}
+                      {match.competition ? ` · ${match.competition}` : ""}
+                    </span>
+                    <strong className={styles.recentFormScore}>{matchLinkLabel(match)}</strong>
+                    <span className={styles.recentFormSummary}>
+                      {match.appearanceSummary || (match.played ? t("yes") : t("no"))}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
 
           {next && (
