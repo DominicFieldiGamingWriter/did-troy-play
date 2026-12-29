@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { readArchivedMatches } from "./match-archive";
+import { readArchivedMatches, scheduleSeasonArchiveBackfill } from "./match-archive";
 import { getSupabaseReadOnly } from "./supabase";
 import {
   findMatchBySlug,
@@ -38,6 +38,7 @@ export async function getTroyMatches(): Promise<MatchRecord[]> {
     getTroySnapshot(),
     readArchivedMatches()
   ]);
+  scheduleSeasonArchiveBackfill();
   return mergeMatchRecords([
     ...(snapshot ? recordsFromSnapshot(snapshot) : []),
     ...archived

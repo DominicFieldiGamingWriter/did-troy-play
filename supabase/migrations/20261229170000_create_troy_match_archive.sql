@@ -1,6 +1,6 @@
--- Persist Troy Parrott season match pages without giving the public site a service-role key.
--- Apply this in the Supabase SQL editor, then store the SHA-256 hex digest of
--- TROY_DATA_PROXY_TOKEN in public.troy_archive_writer.
+-- Same schema as supabase/setup-troy-archive.sql.
+-- The owner-facing one-shot script is setup-troy-archive.sql, which also stores
+-- the writer-token hash. This migration creates the tables and write function.
 
 create extension if not exists pgcrypto;
 
@@ -58,7 +58,10 @@ begin
     from public.troy_archive_writer
    where id = 1;
 
-  if expected is null or p_token is null or encode(digest(p_token, 'sha256'), 'hex') is distinct from expected then
+  if expected is null
+     or expected = '__WRITER_TOKEN_SHA256__'
+     or p_token is null
+     or encode(digest(p_token, 'sha256'), 'hex') is distinct from expected then
     raise exception 'unauthorized';
   end if;
 
@@ -83,10 +86,10 @@ begin
     written := written + 1;
   end loop;
 
-  delete from public.troy_match_archive AS archive
+  delete from public.troy_match_archive as archive
    where not exists (
      select 1
-       from jsonb_array_elements(p_matches) AS incoming
+       from jsonb_array_elements(p_matches) as incoming
       where (incoming.value->>'id')::bigint = archive.fixture_id
         and (incoming.value->>'kickoff')::timestamptz = archive.kickoff_at
    );

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { classifyAppearance, previousClubCandidates, pruneSeasonArchive } from "../lib/match-archive-logic.ts";
 import { buildMatchSummary } from "../lib/match-record.ts";
 
@@ -52,6 +53,14 @@ test("drops current-club matches from before the player joined and previous-club
   ];
   const pruned = pruneSeasonArchive(records, sources).map((record) => record.id);
   assert.deepEqual(pruned, [1, 3]);
+});
+
+test("keeps the owner SQL script idempotent and keyed to the writer-token placeholder", () => {
+  const sql = readFileSync(new URL("../supabase/setup-troy-archive.sql", import.meta.url), "utf8");
+  assert.match(sql, /__WRITER_TOKEN_SHA256__/);
+  assert.match(sql, /create table if not exists public\.troy_match_archive/);
+  assert.match(sql, /on conflict \(id\) do update/);
+  assert.doesNotMatch(sql, /TROY_DATA_PROXY_TOKEN/);
 });
 
 test("describes unused substitutes and injuries truthfully", () => {

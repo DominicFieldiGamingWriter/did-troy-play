@@ -140,14 +140,62 @@ export async function readArchivedMatches(): Promise<MatchRecord[]> {
   }
 }
 
+function archiveWriterToken(): string {
+  return process.env.TROY_ARCHIVE_WRITER_TOKEN?.trim() ?? "";
+}
+
 async function saveArchivedMatches(matches: MatchRecord[]) {
-  const token = process.env.TROY_DATA_PROXY_TOKEN?.trim() ?? "";
-  if (!token) throw new Error("TROY_DATA_PROXY_TOKEN is not configured.");
+  const token = archiveWriterToken();
+  if (!token) throw new Error("TROY_ARCHIVE_WRITER_TOKEN is not configured.");
   const { error } = await getSupabaseReadOnly().rpc("upsert_troy_match_archive", {
     p_token: token,
     p_matches: matches
   });
   if (error) throw error;
+}
+
+async function archiveUpdatedRecently(withinMs = 5 * 60_000): Promise<boolean> {
+  try {
+    const { data, error } = await getSupabaseReadOnly()
+      .from(ARCHIVE_TABLE)
+      .select("updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      if (missingRelation(error)) return false;
+      throw error;
+    }
+    const updated = Date.parse(String(data?.updated_at ?? ""));
+    return Number.isFinite(updated) && Date.now() - updated < withinMs;
+  } catch (error) {
+    if (!missingRelation(error)) console.error("Troy match archive freshness check failed:", error);
+    return false;
+  }
+}
+
+let lastBackgroundAttemptMs = 0;
+
+export function scheduleSeasonArchiveBackfill() {
+  if (!archiveWriterToken()) return;
+  const now = Date.now();
+  if (now - lastBackgroundAttemptMs < 60_000) return;
+  lastBackgroundAttemptMs = now;
+
+  const run = async () => {
+    try {
+      if (await archiveUpdatedRecently()) return;
+      await runSeasonMatchArchiveBackfill();
+    } catch (error) {
+      console.error("Background Troy match archive backfill failed:", error);
+    }
+  };
+
+  import("next/server")
+    .then(({ after }) => after(run))
+    .catch((error) => {
+      console.error("Could not schedule Troy match archive backfill:", error);
+    });
 }
 
 export async function backfillSeasonMatchArchive(
@@ -235,4 +283,17 @@ export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_S
   const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
   await saveArchivedMatches(result.matches);
   return result;
+}
+
+export async function runSeasonMatchArchiveBackfillUntil(deadlineMs: number, batchSize = BACKFILL_BATCH_SIZE) {
+  let result = await runSeasonMatchArchiveBackfill(batchSize);
+  let processed = result.processed;
+  const skipped = [...result.skipped];
+  while (result.remaining > 0 && Date.now() < deadlineMs) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    result = await runSeasonMatchArchiveBackfill(batchSize);
+    processed += result.processed;
+    skipped.push(...result.skipped);
+  }
+  return { ...result, processed, skipped };
 }

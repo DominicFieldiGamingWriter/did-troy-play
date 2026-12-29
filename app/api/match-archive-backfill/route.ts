@@ -1,17 +1,28 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { runSeasonMatchArchiveBackfill } from "../../../lib/match-archive";
+import { runSeasonMatchArchiveBackfill, runSeasonMatchArchiveBackfillUntil } from "../../../lib/match-archive";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const maxDuration = 60;
 
-function authorized(request: Request) {
-  const expected = process.env.TROY_DATA_PROXY_TOKEN?.trim() ?? "";
+function bearerToken(request: Request) {
   const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  return Boolean(expected) && token === expected;
+  return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+}
+
+function authorized(request: Request) {
+  const token = bearerToken(request);
+  if (!token) return false;
+  const accepted = [
+    process.env.TROY_ARCHIVE_WRITER_TOKEN,
+    process.env.CRON_SECRET,
+    process.env.SUPABASE_CRON_SECRET
+  ]
+    .map((value) => value?.trim() ?? "")
+    .filter(Boolean);
+  return accepted.includes(token);
 }
 
 export async function GET(request: Request) {
@@ -20,7 +31,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await runSeasonMatchArchiveBackfill();
+    const full = new URL(request.url).searchParams.get("full") === "1";
+    const result = full
+      ? await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000)
+      : await runSeasonMatchArchiveBackfill();
     revalidatePath("/matches");
     revalidatePath("/stats");
     revalidatePath("/sitemap.xml");
