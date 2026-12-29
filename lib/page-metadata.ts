@@ -40,32 +40,36 @@ export function troyPageMetadata({
 export function staticTroyMetadata(page: "matches" | "stats" | "faq" | "about" | "privacy"): Metadata {
   const copy = {
     matches: {
-      title: "Troy Parrott matches | Did Troy play?",
+      title: "Troy Parrott Matches: Betis & Ireland | Did Troy Play?",
       description:
         "Troy Parrott match history: opponent, date, appearance, minutes, goals, assists and cards for Real Betis and Ireland.",
       path: "/matches"
     },
     stats: {
-      title: "Troy Parrott stats | Minutes, goals and assists",
+      title: "Troy Parrott Stats: Goals & Minutes | Did Troy Play?",
       description:
         "Troy Parrott season stats: matches, starts, minutes played, goals and assists for club and country.",
       path: "/stats"
     },
     faq: {
-      title: "FAQ | Did Troy Parrott play?",
+      title: "Troy Parrott FAQ: Next Match & Stats | Did Troy Play?",
       description: "Answers about whether Troy Parrott played, his minutes, goals and Ireland appearances.",
       path: "/faq"
     },
     about: {
-      title: "About Troy Parrott | Did Troy Play",
+      title: "About Troy Parrott | Did Troy Play?",
       description: "Biography of Troy Parrott and how Did Troy Play tracks his Real Betis and Ireland matches.",
       path: "/about"
     },
     privacy: {
-      title: "Privacy | Did Troy Play",
+      title: "Privacy Policy | Did Troy Play?",
       description: "How Did Troy Play handles visits, analytics and third-party links.",
       path: "/privacy"
     }
   } as const;
-  return troyPageMetadata(copy[page]);
+  const metadata = troyPageMetadata(copy[page]);
+  return {
+    ...metadata,
+    title: { absolute: copy[page].title }
+  };
 }

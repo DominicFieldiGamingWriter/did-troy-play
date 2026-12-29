@@ -40,6 +40,57 @@ function isFullTimePreMatchRow(row: any): boolean {
   return ["ft", "fulltime", "fulltime90", "match", "regulation"].includes(normaliseToken(period));
 }
 
+function numericHandicapLine(row: any): number | null {
+  const rawLine = row?.line ?? row?.market_line;
+  if (rawLine === null || rawLine === undefined || String(rawLine).trim() === "") return null;
+  const line = Number(rawLine);
+  return Number.isFinite(line) ? line : null;
+}
+
+function selectAsianHandicap(consensusRows: any[]): ConsensusFootballOdds["asianHandicap"] {
+  const candidateLines: number[] = [];
+  const seenLines = new Set<number>();
+
+  for (const row of consensusRows) {
+    if (normaliseToken(row?.market) !== "asianhandicap") continue;
+    const line = numericHandicapLine(row);
+    if (line === null || seenLines.has(line)) continue;
+    seenLines.add(line);
+    candidateLines.push(line);
+  }
+
+  if (candidateLines.length === 0) {
+    return { line: null, home: null, away: null };
+  }
+
+  const candidates = candidateLines.map(line => ({
+    line,
+    ...pricesForMarket(consensusRows, "asian_handicap", {
+      home: ["home", "1"], away: ["away", "2"]
+    }, line)
+  }));
+
+  const completeCandidates = candidates.filter(
+    candidate => candidate.home !== null && candidate.away !== null
+  );
+  if (completeCandidates.length === 0) {
+    return candidates[0];
+  }
+
+  completeCandidates.sort((left, right) => {
+    const balanceDiff = Math.abs(left.home! - left.away!) - Math.abs(right.home! - right.away!);
+    if (balanceDiff !== 0) return balanceDiff;
+
+    const closenessLeft = Math.abs(left.home! - 2) + Math.abs(left.away! - 2);
+    const closenessRight = Math.abs(right.home! - 2) + Math.abs(right.away! - 2);
+    if (closenessLeft !== closenessRight) return closenessLeft - closenessRight;
+
+    return Math.abs(left.line) - Math.abs(right.line);
+  });
+
+  return completeCandidates[0];
+}
+
 function pricesForMarket<T extends string>(
   rows: any[],
   market: string,
@@ -85,21 +136,7 @@ export function parseConsensusFootballOdds(payload: any): ConsensusFootballOdds 
     over: ["over"], under: ["under"]
   }, 2.5);
 
-  const firstHandicapRow = consensusRows.find(row =>
-    normaliseToken(row?.market) === "asianhandicap" &&
-    row?.line !== null && row?.line !== undefined &&
-    String(row.line).trim() !== "" &&
-    Number.isFinite(Number(row.line))
-  );
-  const handicapLine = firstHandicapRow ? Number(firstHandicapRow.line) : null;
-  const asianHandicap = handicapLine === null
-    ? { line: null, home: null, away: null }
-    : {
-        line: handicapLine,
-        ...pricesForMarket(consensusRows, "asian_handicap", {
-          home: ["home", "1"], away: ["away", "2"]
-        }, handicapLine)
-      };
+  const asianHandicap = selectAsianHandicap(consensusRows);
 
   const timestamps = consensusRows
     .map(row => typeof row?.updated_at === "string" ? row.updated_at : null)

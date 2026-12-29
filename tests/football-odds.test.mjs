@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseConsensusFootballOdds } from "../lib/football-odds.ts";
 import { getTroyTranslation } from "../lib/troy-language.ts";
 
-test("parses consensus 1X2, BTTS, Draw No Bet, over/under 2.5 and the first Asian Handicap line", () => {
+test("parses consensus 1X2, BTTS, Draw No Bet, over/under 2.5 and the most balanced Asian Handicap line", () => {
   const payload = { results: [
     { market: "1x2", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: "2.15", updated_at: "2026-12-29T10:00:00Z" },
     { market: "1x2", outcome: "DRAW", bookmaker_slug: "consensus", decimal_odds: 3.2, updated_at: "2026-12-29T10:00:00Z" },
@@ -57,6 +57,42 @@ test("ignores in-play, first-half and non-consensus rows", () => {
   assert.deepEqual(result.drawNoBet, { home: null, away: null });
   assert.deepEqual(result.overUnder25, { over: null, under: null });
   assert.deepEqual(result.asianHandicap, { line: null, home: null, away: null });
+});
+
+test("picks the Asian Handicap line whose prices are closest to even", () => {
+  const result = parseConsensusFootballOdds({ results: [
+    { market: "asian_handicap", line: -0.25, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 2.83 },
+    { market: "asian_handicap", line: -0.25, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 1.42 },
+    { market: "asian_handicap", line: 0.25, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 1.95 },
+    { market: "asian_handicap", line: 0.25, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 1.90 }
+  ] });
+  assert.deepEqual(result.asianHandicap, { line: 0.25, home: 1.95, away: 1.90 });
+});
+
+test("breaks Asian Handicap ties by closeness to 2.00, then by the smallest absolute line", () => {
+  const closerToEvenMoney = parseConsensusFootballOdds({ results: [
+    { market: "asian_handicap", line: -0.5, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 1.80 },
+    { market: "asian_handicap", line: -0.5, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 1.90 },
+    { market: "asian_handicap", line: 0.5, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 1.95 },
+    { market: "asian_handicap", line: 0.5, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 2.05 }
+  ] });
+  assert.deepEqual(closerToEvenMoney.asianHandicap, { line: 0.5, home: 1.95, away: 2.05 });
+
+  const smallerAbsoluteLine = parseConsensusFootballOdds({ results: [
+    { market: "asian_handicap", line: -0.5, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 1.95 },
+    { market: "asian_handicap", line: -0.5, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 2.05 },
+    { market: "asian_handicap", line: 0, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 1.95 },
+    { market: "asian_handicap", line: 0, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 2.05 }
+  ] });
+  assert.deepEqual(smallerAbsoluteLine.asianHandicap, { line: 0, home: 1.95, away: 2.05 });
+});
+
+test("falls back to the first Asian Handicap line when no line has both prices", () => {
+  const result = parseConsensusFootballOdds({ results: [
+    { market: "asian_handicap", line: -0.25, period: "ft", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 2.83 },
+    { market: "asian_handicap", line: 0.25, period: "ft", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 1.90 }
+  ] });
+  assert.deepEqual(result.asianHandicap, { line: -0.25, home: 2.83, away: null });
 });
 
 test("uses English sportsbook terms", () => {
