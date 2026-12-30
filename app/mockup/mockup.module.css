@@ -125,6 +125,7 @@
   font-weight:800;
   text-align:center;
   text-decoration:none;
+  white-space:normal;
 }
 .benAffiliateLink:hover {
   background:#405d7d;
@@ -390,7 +391,8 @@
   .miniOddsMarket,.miniOddsOutcomeYes,.miniOddsOutcomeNo { font-size:9px; }
   .miniOdds .miniOddLink strong,.miniOdds .miniOddPending strong { font-size:11px; }
   .upcomingScheduleFooter { margin-top:12px; padding-top:12px; }
-  .upcomingScheduleCta { width:100%; }
+  .upcomingScheduleCta { align-self:stretch; width:100%; }
+  .benAffiliateLink { width:100%; }
   .bioContent { display:block; }
   .bioContent::after { content:""; display:table; clear:both; }
   .bioFigure { float:left; width:108px; margin:0 13px 8px 0; }
@@ -733,6 +735,10 @@
 .upcomingFixturesPanel .miniOddLink,
 .upcomingFixturesPanel .miniOddPending { color:#52647b; }
 .upcomingScheduleFooter {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:center;
   margin-top:16px;
   padding-top:14px;
   border-top:1px solid #e0e6ed;
@@ -741,7 +747,9 @@
   display:inline-flex;
   align-items:center;
   justify-content:center;
+  align-self:center;
   gap:6px;
+  width:fit-content;
   max-width:100%;
   padding:8px 14px;
   border:1px solid #314a66;
@@ -764,6 +772,12 @@
 .upcomingScheduleCta:focus-visible {
   outline:2px solid #111a29;
   outline-offset:2px;
+}
+@media (max-width:760px) {
+  .upcomingScheduleCta {
+    align-self:stretch;
+    width:100%;
+  }
 }
 .upcomingIrelandLink {
   margin:10px 0 0;
@@ -1122,8 +1136,9 @@
 }
 .playerOddsFooter {
   display:flex;
+  flex-direction:column;
   align-items:center;
-  justify-content:flex-end;
+  justify-content:center;
   margin-top:16px;
 }
 .playerOddsCta {
@@ -1131,6 +1146,7 @@
   align-items:center;
   justify-content:center;
   flex:0 0 auto;
+  width:fit-content;
   max-width:100%;
   padding:10px 16px;
   border:1px solid #127f50;
@@ -1142,6 +1158,7 @@
   font-weight:800;
   text-align:center;
   text-decoration:none;
+  white-space:normal;
   transition:background .15s ease, border-color .15s ease, transform .15s ease;
 }
 .playerOddsCta:hover {
@@ -1169,6 +1186,7 @@
     align-items:stretch;
   }
   .playerOddsCta { width:100%; }
+  .benAffiliateLink { width:100%; }
 }
 
 /* Dark navy treatment for next-match player specials. */

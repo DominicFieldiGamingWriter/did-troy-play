@@ -13,7 +13,10 @@ const innerPageSource = readFileSync(new URL("../app/inner-page.tsx", import.met
 test("shared CTA label reuses the Player Specials arrow character and inherited styling", () => {
   assert.match(ctaSource, /→/);
   assert.match(ctaSource, /withoutTrailingArrow/);
+  assert.match(ctaSource, /ctaLastWord/);
   assert.match(ctaCss, /\.ctaArrow \{/);
+  assert.match(ctaCss, /\.ctaLastWord \{/);
+  assert.match(ctaCss, /white-space: nowrap;/);
   assert.match(ctaCss, /color: inherit;/);
   assert.match(ctaCss, /font-size: 1em;/);
   assert.match(ctaCss, /font-weight: inherit;/);
@@ -34,4 +37,17 @@ test("plain inline, nav and footer links stay free of CTA arrows", () => {
   assert.doesNotMatch(scheduleSource, /CtaLabel/);
   assert.doesNotMatch(innerPageSource, /CtaLabel/);
   assert.match(scheduleSource, /Check Troy&apos;s line-up and live match status/);
+});
+
+test("standalone CTA buttons are centred on desktop and full width on mobile", () => {
+  const cssSource = readFileSync(new URL("../app/mockup/mockup.module.css", import.meta.url), "utf8");
+  assert.match(cssSource, /\.benAffiliateLink \{[\s\S]*width:fit-content;[\s\S]*margin:14px auto 0;/);
+  assert.match(cssSource, /\.playerOddsFooter \{[\s\S]*align-items:center;[\s\S]*justify-content:center;/);
+  assert.match(cssSource, /\.playerOddsCta \{[\s\S]*width:fit-content;/);
+  assert.match(cssSource, /\.upcomingScheduleFooter \{[\s\S]*display:flex;[\s\S]*justify-content:center;/);
+  assert.match(cssSource, /\.upcomingScheduleCta \{[\s\S]*width:fit-content;/);
+  assert.match(cssSource, /@media \(max-width:760px\) \{[\s\S]*\.playerOddsCta \{ width:100%; \}/);
+  assert.match(cssSource, /\.upcomingScheduleCta \{[\s\S]*width:fit-content;[\s\S]*@media \(max-width:760px\) \{\s*\.upcomingScheduleCta \{\s*align-self:stretch;\s*width:100%;/);
+  assert.match(cssSource, /@media \(max-width: 760px\) \{[\s\S]*\.benAffiliateLink \{ width:100%; \}/);
+  assert.doesNotMatch(cssSource, /\.playerOddsFooter \{[\s\S]*justify-content:flex-end;/);
 });

@@ -4,6 +4,10 @@
   font: inherit;
 }
 
+.ctaLastWord {
+  white-space: nowrap;
+}
+
 .ctaArrow {
   color: inherit;
   font-size: 1em;
