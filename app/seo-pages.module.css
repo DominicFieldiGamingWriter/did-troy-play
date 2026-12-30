@@ -24,6 +24,28 @@
   text-decoration: none;
 }
 .nav a:hover { text-decoration: underline; }
+@media (max-width: 420px) {
+  .nav {
+    flex-wrap: nowrap;
+    gap: 0;
+    width: calc(100% + 12px);
+    max-width: none;
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+  .nav a,
+  .navSep {
+    font-size: 12px;
+  }
+  .navSep {
+    margin: 0 3px;
+  }
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}
 .breadcrumbs {
   display: flex;
   flex-wrap: wrap;
