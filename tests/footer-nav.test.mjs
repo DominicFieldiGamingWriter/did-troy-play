@@ -108,3 +108,18 @@ test("the 404 page uses the branded header and the shared site footer", () => {
   assert.match(innerPageSource, /<SiteNav \/>/);
   assert.doesNotMatch(navSource, /href: "\/", label: "Home"/);
 });
+
+test("footer Facebook icon and label link to the Troy page in a new tab", () => {
+  assert.match(footerSource, /https:\/\/www\.facebook\.com\/profile\.php\?id=61597990121229/);
+  assert.match(footerSource, /aria-label="Follow Did Troy Play on Facebook"/);
+  assert.equal((footerSource.match(/target="_blank"/g) ?? []).length, 2);
+  assert.equal((footerSource.match(/rel="noopener noreferrer"/g) ?? []).length, 2);
+  assert.match(footerSource, /className=\{styles\.footerFacebookIcon\}/);
+  assert.match(footerSource, /className=\{styles\.footerFacebookText\}/);
+  assert.match(footerSource, /\{t\("followFacebook"\)\}/);
+  assert.doesNotMatch(footerSource, /<span className=\{styles\.footerFacebookIcon\}/);
+  assert.doesNotMatch(footerSource, /<span className=\{styles\.footerFacebookText\}/);
+  assert.match(innerPageSource, /<SiteFooter \/>/);
+  assert.match(homeSource, /<SiteFooter \/>/);
+  assert.match(notFoundSource, /InnerPage/);
+});
