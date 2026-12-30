@@ -26,7 +26,9 @@ import {
   formatAppearanceLabel,
   needsAppearanceRewrite,
   previousClubCandidates,
+  isSeniorIrelandArchiveRecord,
   pruneSeasonArchive,
+  retainSeasonArchiveRecords,
   selectSeniorClubTeam,
   type TeamSource
 } from "./match-archive-logic";
@@ -35,6 +37,8 @@ import { getSupabaseReadOnly } from "./supabase";
 
 const ARCHIVE_TABLE = "troy_match_archive";
 const ARCHIVE_LIMIT = 80;
+let lastSuccessfulArchivedMatches: MatchRecord[] | null = null;
+let lastSuccessfulArchiveUpdatedAt: Map<number, string> | null = null;
 const BACKFILL_BATCH_SIZE = 4;
 const TROY_PLAYER_ID = 5487;
 const TROY_CLUB_ID = 56;
@@ -198,18 +202,19 @@ export async function readArchivedMatches(): Promise<MatchRecord[]> {
     const { data, error } = await getSupabaseReadOnly()
       .from(ARCHIVE_TABLE)
       .select("record")
-      .order("kickoff_at", { ascending: false })
-      .limit(ARCHIVE_LIMIT);
+      .order("kickoff_at", { ascending: false });
     if (error) {
-      if (missingRelation(error)) return [];
+      if (missingRelation(error)) return lastSuccessfulArchivedMatches ?? [];
       throw error;
     }
-    return (data ?? [])
+    const records = (data ?? [])
       .map((row: any) => row?.record)
       .filter((record: any) => record?.id && record?.slug && record?.home && record?.away && record?.kickoff);
+    lastSuccessfulArchivedMatches = records;
+    return records;
   } catch (error) {
     if (!missingRelation(error)) console.error("Troy match archive read failed:", error);
-    return [];
+    return lastSuccessfulArchivedMatches ?? [];
   }
 }
 
@@ -219,10 +224,9 @@ export async function readArchivedMatchUpdatedAt(): Promise<Map<number, string>>
     const { data, error } = await getSupabaseReadOnly()
       .from(ARCHIVE_TABLE)
       .select("fixture_id, updated_at")
-      .order("kickoff_at", { ascending: false })
-      .limit(ARCHIVE_LIMIT);
+      .order("kickoff_at", { ascending: false });
     if (error) {
-      if (missingRelation(error)) return updatedAtById;
+      if (missingRelation(error)) return lastSuccessfulArchiveUpdatedAt ?? updatedAtById;
       throw error;
     }
     for (const row of data ?? []) {
@@ -232,8 +236,10 @@ export async function readArchivedMatchUpdatedAt(): Promise<Map<number, string>>
         updatedAtById.set(id, updatedAt);
       }
     }
+    lastSuccessfulArchiveUpdatedAt = updatedAtById;
   } catch (error) {
     if (!missingRelation(error)) console.error("Troy match archive timestamp lookup failed:", error);
+    return lastSuccessfulArchiveUpdatedAt ?? updatedAtById;
   }
   return updatedAtById;
 }
@@ -316,7 +322,7 @@ export async function backfillSeasonMatchArchive(
     ...(options.existing ?? []),
     extractMatchRecord(snapshot?.last_fixture, snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match, playerId),
     ...(Array.isArray(snapshot?.player_status?.completed_matches) ? snapshot.player_status.completed_matches : [])
-  ]).filter((record) => Date.parse(record.kickoff) >= seasonStartMs);
+  ]).filter((record) => isSeniorIrelandArchiveRecord(record) || Date.parse(record.kickoff) >= seasonStartMs);
 
   const pending: Array<{ fixture: any; source: TeamSource }> = [];
   const sourceCounts: Record<string, number> = {};
@@ -372,10 +378,11 @@ export async function backfillSeasonMatchArchive(
 
   const rewrittenIds = new Set(additions.map((record) => record.id));
   const retained = archived.filter((record) => !rewrittenIds.has(record.id));
-  const matches = pruneSeasonArchive(mergeMatchRecords([...retained, ...additions]), sources)
-    .filter((record) => Date.parse(record.kickoff) >= seasonStartMs)
-    .filter(isPublishableMatch)
-    .slice(0, ARCHIVE_LIMIT);
+  const matches = retainSeasonArchiveRecords(
+    pruneSeasonArchive(mergeMatchRecords([...retained, ...additions]), sources).filter(isPublishableMatch),
+    seasonStartMs,
+    ARCHIVE_LIMIT
+  );
 
   return {
     matches,

@@ -102,6 +102,11 @@ begin
        from jsonb_array_elements(p_matches) as incoming
       where (incoming.value->>'id')::bigint = archive.fixture_id
         and (incoming.value->>'kickoff')::timestamptz = archive.kickoff_at
+   )
+   and not (
+     coalesce(archive.record->>'trackedTeam', '') ~* '^(ireland|republic of ireland|ireland republic)$'
+     or coalesce(archive.record->>'home', '') ~* '^(ireland|republic of ireland)$'
+     or coalesce(archive.record->>'away', '') ~* '^(ireland|republic of ireland)$'
    );
 
   return written;

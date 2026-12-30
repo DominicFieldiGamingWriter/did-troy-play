@@ -15,7 +15,9 @@ import { formatIrishKickoff, formatIrishUpdatedAt } from "./irish-time";
 import { getTroyMatches, getTroySnapshot } from "./match-catalog";
 import { isIrelandSeniorTeam } from "./match-eligibility";
 import { matchPagePath } from "./match-navigation";
+import { mergeManualIrelandFixtures } from "./manual-ireland-fixtures";
 import { competitionName, leagueIdOf, type MatchRecord } from "./match-record";
+import { overrideForFixture } from "./fixture-overrides";
 
 export const TROY_CLUB_ID = 56;
 export const TROY_NATIONAL_TEAM_ID = 729;
@@ -94,6 +96,16 @@ export function isIrelandScheduleFixture(fixture: any): boolean {
     isIrelandSeniorTeam(String(fixture?.tracked_team_name ?? ""));
 }
 
+export function isSeniorIrelandScheduleFixture(fixture: any): boolean {
+  if (Number(fixture?.tracked_team_id) === TROY_NATIONAL_TEAM_ID) return true;
+  if (isIrelandSeniorTeam(String(fixture?.tracked_team_name ?? ""))) return true;
+  const home = teamName(fixture, "home");
+  const away = teamName(fixture, "away");
+  if (/northern ireland/i.test(`${home} ${away} ${fixture?.tracked_team_name ?? ""}`)) return false;
+  if (/\b(?:u\s?\d{2}|under[-\s]?\d{2}|women)\b/i.test(`${home} ${away} ${fixture?.tracked_team_name ?? ""}`)) return false;
+  return isIrelandSeniorTeam(home) || isIrelandSeniorTeam(away);
+}
+
 export function scheduleHomeAway(fixture: any): ScheduleHomeAway {
   if (fixture?.is_neutral_ground === true) return "Neutral";
   const ireland = isIrelandScheduleFixture(fixture);
@@ -112,13 +124,50 @@ export function scheduleHomeAway(fixture: any): ScheduleHomeAway {
   return "Neutral";
 }
 
+function irelandPlayoffLeg(fixture: any): "first" | "second" | null {
+  const override = overrideForFixture(fixture);
+  if (override?.leg) return override.leg;
+  if (fixture?.playoff_leg === "first" || fixture?.playoff_leg === "second") return fixture.playoff_leg;
+  if (Number(fixture?.previous_leg_event_id) > 0) return "second";
+  const stage = String(fixture?.stage_name ?? fixture?.stage ?? fixture?.stage_label ?? "");
+  if (/second leg/i.test(stage)) return "second";
+  if (/first leg/i.test(stage)) return "first";
+  return null;
+}
+
+function isIrelandPlayoffFixture(fixture: any): boolean {
+  const override = overrideForFixture(fixture);
+  if (override?.leg || /play-off/i.test(String(override?.competition ?? ""))) return true;
+  const stage = String(fixture?.stage_name ?? fixture?.stage ?? fixture?.stage_label ?? "");
+  if (/qualification round 1|play-?off/i.test(stage) && isSeniorIrelandScheduleFixture(fixture)) return true;
+  return /play-off/i.test(String(fixture?.competition_name ?? fixture?.competition ?? ""));
+}
+
 export function normaliseScheduleCompetition(fixture: any, fallback = ""): string {
+  const override = overrideForFixture(fixture);
+  if (override?.competition) {
+    return override.stageLabel ? `${override.competition} · ${override.stageLabel}` : override.competition;
+  }
+  if (typeof fixture?.competition_name === "string" && /euro 2028 qualifying/i.test(fixture.competition_name)) {
+    return fixture.competition_name;
+  }
   const leagueId = leagueIdOf(fixture);
   if (leagueId === 3) return "La Liga";
   if (leagueId === 7) return "Champions League";
   if (leagueId === 41) return "Copa del Rey";
-  if (leagueId === 64) return "Republic of Ireland · UEFA Nations League";
-  return competitionName(fixture) || fallback;
+  if (leagueId === 64 || /nations league/i.test(competitionName(fixture))) {
+    if (isIrelandPlayoffFixture(fixture)) {
+      const leg = irelandPlayoffLeg(fixture);
+      const legLabel = leg === "first" ? "Play-off · First leg" : leg === "second" ? "Play-off · Second leg" : "Play-off";
+      return `Republic of Ireland · UEFA Nations League ${legLabel}`;
+    }
+    return "Republic of Ireland · UEFA Nations League";
+  }
+  const named = competitionName(fixture) || fallback;
+  if (/qualification round 1/i.test(named) && isSeniorIrelandScheduleFixture(fixture)) {
+    return "Republic of Ireland · UEFA Nations League play-off";
+  }
+  return named;
 }
 
 function venueName(fixture: any): string {
@@ -130,7 +179,8 @@ function venueName(fixture: any): string {
     typeof fixture?.venue === "string" ? fixture.venue : null
   ];
   const name = candidates.find((value) => typeof value === "string" && value.trim());
-  return typeof name === "string" ? name.trim() : "";
+  if (typeof name === "string" && name.trim()) return name.trim();
+  return overrideForFixture(fixture)?.venue ?? "";
 }
 
 function mergeSnapshotFixtures(snapshot: any): any[] {
@@ -141,7 +191,7 @@ function mergeSnapshotFixtures(snapshot: any): any[] {
     if (!id) return;
     merged.set(id, { ...(merged.get(id) ?? {}), ...applied });
   };
-  for (const fixture of Array.isArray(snapshot?.next_fixtures) ? snapshot.next_fixtures : []) add(fixture);
+  for (const fixture of mergeManualIrelandFixtures(Array.isArray(snapshot?.next_fixtures) ? snapshot.next_fixtures : [])) add(fixture);
   if (snapshot?.live_fixture) add(snapshot.live_fixture);
   const monitor = snapshot?.player_status?.post_match_refresh;
   if (monitor?.active === true && monitor?.fixture &&

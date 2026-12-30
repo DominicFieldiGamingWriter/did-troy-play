@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import InnerPage from "../../inner-page";
 import styles from "../../seo-pages.module.css";
 import { getTroyMatchLookup, getTroyMatches } from "../../../lib/match-catalog";
+import { isIrelandSeniorTeam } from "../../../lib/match-eligibility";
 import { adjacentMatches, matchLinkLabel, matchPagePath, relatedMatches } from "../../../lib/match-navigation";
 import { buildMatchSummary, formatMatchDate, isIndexableMatch, scoreLabel } from "../../../lib/match-record";
 import { matchPageUrl, troyBreadcrumbJsonLd, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
@@ -107,6 +108,11 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
             ))}
           </ul>
         </section>
+      ) : null}
+      {isIrelandSeniorTeam(match.trackedTeam) || isIrelandSeniorTeam(match.home) || isIrelandSeniorTeam(match.away) ? (
+        <p className={styles.proseNote}>
+          See <Link href="/ireland">Troy Parrott&apos;s Republic of Ireland caps, goals and next fixtures</Link>.
+        </p>
       ) : null}
     </InnerPage>
   );

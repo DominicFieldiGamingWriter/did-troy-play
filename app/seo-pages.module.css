@@ -46,6 +46,21 @@
     min-height: 32px;
   }
 }
+@media (max-width: 340px) {
+  .nav {
+    width: calc(100% + 20px);
+    margin-left: -10px;
+    margin-right: -10px;
+  }
+  .nav a {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+  .navSep {
+    margin: 0 1px;
+    font-size: 12px;
+  }
+}
 .breadcrumbs {
   display: flex;
   flex-wrap: wrap;

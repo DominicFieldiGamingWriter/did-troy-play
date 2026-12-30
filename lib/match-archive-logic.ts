@@ -1,5 +1,10 @@
 import type { MatchRecord } from "./match-record";
 
+function isIrelandSeniorTeam(name: string): boolean {
+  const normalised = name.trim().toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  return normalised === "ireland" || normalised === "republic of ireland" || normalised === "ireland republic";
+}
+
 export const APPEARANCE_VERSION = 2;
 export const TROY_BETIS_START_ISO = "2026-08-20T00:00:00.000Z";
 export const TROY_AZ_START_ISO = "2026-07-01T00:00:00.000Z";
@@ -374,6 +379,27 @@ export function isTroyClubWindowMatch(trackedTeam: string, kickoff: string): boo
     return kickoffMs >= Date.parse(TROY_AZ_START_ISO) && kickoffMs < Date.parse(TROY_AZ_END_ISO);
   }
   return true;
+}
+
+export function isSeniorIrelandArchiveRecord(record: Pick<MatchRecord, "trackedTeam" | "home" | "away"> | null | undefined): boolean {
+  if (!record) return false;
+  return isIrelandSeniorTeam(String(record.trackedTeam ?? "")) ||
+    isIrelandSeniorTeam(String(record.home ?? "")) ||
+    isIrelandSeniorTeam(String(record.away ?? ""));
+}
+
+export function retainSeasonArchiveRecords(
+  records: MatchRecord[],
+  seasonStartMs: number,
+  clubLimit = 80
+): MatchRecord[] {
+  const ireland = records.filter((record) => isSeniorIrelandArchiveRecord(record));
+  const club = records
+    .filter((record) => !isSeniorIrelandArchiveRecord(record) && Date.parse(record.kickoff) >= seasonStartMs)
+    .slice(0, Math.max(0, clubLimit));
+  const retained = new Map<number, MatchRecord>();
+  for (const record of [...ireland, ...club]) retained.set(record.id, record);
+  return [...retained.values()].sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff));
 }
 
 export function pruneSeasonArchive(records: MatchRecord[], sources: TeamSource[]): MatchRecord[] {

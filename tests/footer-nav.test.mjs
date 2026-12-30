@@ -18,6 +18,7 @@ test("footer links match the site routes and omit the current page", () => {
       ["/matches", "Matches"],
       ["/schedule", "Schedule"],
       ["/stats", "Season"],
+      ["/ireland", "Ireland"],
       ["/faq", "FAQ"],
       ["/about", "About"],
       ["/privacy", "Privacy"]
@@ -40,7 +41,9 @@ test("footer links match the site routes and omit the current page", () => {
   assert.equal(isCurrentFooterPage("/about", "/"), false);
   assert.equal(isCurrentFooterPage("/privacy", "/"), false);
   assert.equal(isCurrentFooterPage("/schedule", "/"), false);
+  assert.equal(isCurrentFooterPage("/ireland", "/"), false);
   assert.equal(isCurrentFooterPage("/faq", "/"), false);
+  assert.equal(isCurrentFooterPage("/ireland", "/ireland"), true);
   assert.equal(isCurrentFooterPage("/matches", "/matches"), true);
   assert.equal(isCurrentFooterPage("/matches/", "/matches"), true);
   assert.equal(isCurrentFooterPage("/matches", "/matches/"), true);
@@ -78,6 +81,10 @@ test("footer links match the site routes and omit the current page", () => {
   const statsFooter = footerNavLinks("/stats");
   assert.equal(statsFooter.some((link) => link.href === "/"), true);
   assert.equal(statsFooter.some((link) => link.href === "/stats"), false);
+
+  const irelandFooter = footerNavLinks("/ireland");
+  assert.equal(irelandFooter.some((link) => link.href === "/"), true);
+  assert.equal(irelandFooter.some((link) => link.href === "/ireland"), false);
 
   assert.match(footerNavSource, /window\.scrollTo\(\{ top: 0, left: 0 \}\)/);
 });

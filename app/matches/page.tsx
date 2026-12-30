@@ -22,6 +22,9 @@ export default async function MatchesPage() {
       <p className={styles.lead}>
         Looking ahead? Check <Link href="/schedule">Troy Parrott&apos;s upcoming fixtures and where to watch in Ireland</Link>.
       </p>
+      <p className={styles.lead}>
+        Follow Troy&apos;s international career on the <Link href="/ireland">Troy Parrott Ireland page</Link>.
+      </p>
       {matches.length === 0 ? (
         <p className={styles.empty}>No matches with enough confirmed data are available yet.</p>
       ) : (

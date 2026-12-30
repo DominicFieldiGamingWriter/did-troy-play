@@ -37,6 +37,7 @@ export async function GET(request: Request) {
       : await runSeasonMatchArchiveBackfill();
     revalidatePath("/matches");
     revalidatePath("/stats");
+    revalidatePath("/ireland");
     revalidatePath("/sitemap.xml");
     return NextResponse.json({
       ok: true,
