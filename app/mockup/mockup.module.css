@@ -133,7 +133,7 @@
 
 .oddsGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; min-width:0; }
 .odd { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; padding:11px 13px; border:1px solid #e0e6ed; border-radius:11px; background:#f8fafc; }
-.odd span { color:#74839a; font-size:9px; font-weight:900; letter-spacing:1px; }
+.odd span { color:#52647b; font-size:10px; font-weight:900; letter-spacing:1px; }
 .odd strong { color:#152238; font-size:17px; font-weight:900; }
 .oddAffiliateLink {
   color:inherit;
@@ -693,7 +693,7 @@
 .nextMatchPanel .oddsLabel { color:#8290a4; }
 .nextMatchPanel .oddsLabel span { background:#eff3f7; color:#56667d; }
 .nextMatchPanel .odd { border-color:#e0e6ed; background:#f8fafc; }
-.nextMatchPanel .odd span { color:#74839a; }
+.nextMatchPanel .odd span { color:#52647b; }
 .nextMatchPanel .odd strong { color:#152238; }
 .nextMatchPanel .oddAffiliateLink:hover { background:#eef3f8; }
 .nextMatchPanel .sectionTop h2,
@@ -1009,7 +1009,7 @@
   padding:8px 9px;
   gap:5px;
 }
-.nextMatchExtraMarket .odd span { font-size:8px; }
+.nextMatchExtraMarket .odd span { color:#52647b; font-size:10px; }
 .nextMatchExtraMarket .odd strong { font-size:15px; }
 .nextMatchExtraOdds:has(> :only-child) {
   grid-template-columns:minmax(0,1fr);
@@ -1020,7 +1020,8 @@
     gap:4px;
   }
   .nextMatchPanel .oddsWrap .odd span {
-    font-size:8px;
+    color:#52647b;
+    font-size:10px;
     letter-spacing:0.2px;
   }
   .nextMatchPanel .oddsWrap .odd strong {
@@ -1030,6 +1031,10 @@
   .nextMatchExtraMarket { padding:8px; }
   .nextMatchExtraMarket .oddsGrid { gap:5px; }
   .nextMatchExtraMarket .odd { padding:7px 8px; }
+  .nextMatchExtraMarket .odd span {
+    color:#52647b;
+    font-size:10px;
+  }
   .nextMatchExtraMarket .odd strong { font-size:14px; }
 }
 @media (max-width:480px) {
@@ -1043,7 +1048,7 @@
     gap:2px;
     padding:6px 8px;
   }
-  .nextMatchExtraMarket .odd span { letter-spacing:0.4px; }
+  .nextMatchExtraMarket .odd span { letter-spacing:0; }
 }
 @media (max-width:380px) {
   .upcomingScheduleCta {
@@ -1051,6 +1056,10 @@
     padding-left:10px;
     padding-right:10px;
   }
+}
+@media (max-width:340px) {
+  .nextMatchExtraMarket { padding:6px; }
+  .nextMatchExtraMarket .oddsGrid { gap:4px; }
 }
 
 /* Always-visible next-match player odds card. */
