@@ -330,7 +330,19 @@ test("keeps the owner SQL script idempotent and keyed to the writer-token placeh
   assert.match(sql, /__WRITER_TOKEN_SHA256__/);
   assert.match(sql, /create table if not exists public\.troy_match_archive/);
   assert.match(sql, /on conflict \(fixture_id, kickoff_at\) do update/);
+  assert.match(sql, /set search_path TO public, extensions/);
   assert.doesNotMatch(sql, /TROY_DATA_PROXY_TOKEN/);
+});
+
+test("archive writer migrations keep digest() on the extensions search path", () => {
+  const createSql = readFileSync(new URL("../supabase/migrations/20261229170000_create_troy_match_archive.sql", import.meta.url), "utf8");
+  const irelandSql = readFileSync(new URL("../supabase/migrations/20261230050000_retain_ireland_match_archive.sql", import.meta.url), "utf8");
+  const alterSql = readFileSync(new URL("../supabase/migrations/20261230060000_upsert_troy_match_archive_search_path.sql", import.meta.url), "utf8");
+  const catalog = readFileSync(new URL("../lib/match-catalog.ts", import.meta.url), "utf8");
+  assert.match(createSql, /set search_path TO public, extensions/);
+  assert.match(irelandSql, /set search_path TO public, extensions/);
+  assert.match(alterSql, /alter function public\.upsert_troy_match_archive\(text, jsonb\) set search_path = public, extensions;/);
+  assert.doesNotMatch(catalog, /scheduleSeasonArchiveBackfill/);
 });
 
 test("serves a Republic of Ireland tricolour favicon", () => {

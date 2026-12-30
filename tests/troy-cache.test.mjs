@@ -16,6 +16,8 @@ const sitemapSource = readFileSync(new URL("../app/sitemap.ts", import.meta.url)
 const irelandSource = readFileSync(new URL("../app/ireland/page.tsx", import.meta.url), "utf8");
 const bsdSource = readFileSync(new URL("../lib/bsd.ts", import.meta.url), "utf8");
 const playerPageSource = readFileSync(new URL("../lib/troy-player-page.ts", import.meta.url), "utf8");
+const catalogSource = readFileSync(new URL("../lib/match-catalog.ts", import.meta.url), "utf8");
+const archiveSource = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
 
 function constantValue(name) {
   const match = cacheSource.match(new RegExp(`export const ${name} = (\\d+);`));
@@ -76,4 +78,7 @@ test("Hamza proxy fetches are cached and visitor pages are no longer force-dynam
   assert.match(faqSource, /export const revalidate = 90/);
   assert.match(privacySource, /export const revalidate = 90/);
   assert.match(matchPageSource, /export const revalidate = 90/);
+  assert.doesNotMatch(catalogSource, /scheduleSeasonArchiveBackfill/);
+  assert.doesNotMatch(archiveSource, /scheduleSeasonArchiveBackfill/);
+  assert.doesNotMatch(archiveSource, /lastBackgroundAttemptMs/);
 });

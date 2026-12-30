@@ -1,4 +1,4 @@
-import { readArchivedMatches, scheduleSeasonArchiveBackfill } from "./match-archive";
+import { readArchivedMatches } from "./match-archive";
 import { isExcludedMatchSlug, isPublishableMatch } from "./match-eligibility";
 import {
   findMatchBySlug,
@@ -24,7 +24,6 @@ async function readTroyMatchRecords(): Promise<MatchRecord[]> {
     getTroySnapshot(),
     readArchivedMatches()
   ]);
-  scheduleSeasonArchiveBackfill();
   return mergeMatchRecords([
     ...(snapshot ? recordsFromSnapshot(snapshot) : []),
     ...archived

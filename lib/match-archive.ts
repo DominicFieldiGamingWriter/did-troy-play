@@ -292,60 +292,6 @@ async function saveArchivedMatches(matches: MatchRecord[]) {
   if (error) throw error;
 }
 
-async function archiveUpdatedRecently(withinMs = 5 * 60_000): Promise<boolean> {
-  try {
-    const { data, error } = await getSupabaseReadOnly()
-      .from(ARCHIVE_TABLE)
-      .select("updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) {
-      if (missingRelation(error)) return false;
-      throw error;
-    }
-    const updated = Date.parse(String(data?.updated_at ?? ""));
-    return Number.isFinite(updated) && Date.now() - updated < withinMs;
-  } catch (error) {
-    if (!missingRelation(error)) console.error("Troy match archive freshness check failed:", error);
-    return false;
-  }
-}
-
-async function archiveNeedsRewrite(): Promise<boolean> {
-  const existing = await readArchivedMatchesUncached();
-  if (existing.length === 0) return true;
-  return existing.some((record) => needsAppearanceRewrite(record) || !isPublishableMatch(record));
-}
-
-let lastBackgroundAttemptMs = 0;
-
-export function scheduleSeasonArchiveBackfill() {
-  if (!archiveWriterToken()) return;
-  const now = Date.now();
-  if (now - lastBackgroundAttemptMs < 60_000) return;
-  lastBackgroundAttemptMs = now;
-
-  const run = async () => {
-    try {
-      await withUncachedTroyMatchData(async () => {
-        const rewrite = await archiveNeedsRewrite();
-        if (!rewrite && await archiveUpdatedRecently()) return;
-        if (rewrite) await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000);
-        else await runSeasonMatchArchiveBackfill();
-      });
-    } catch (error) {
-      console.error("Background Troy match archive backfill failed:", error);
-    }
-  };
-
-  import("next/server")
-    .then(({ after }) => after(run))
-    .catch((error) => {
-      console.error("Could not schedule Troy match archive backfill:", error);
-    });
-}
-
 export async function backfillSeasonMatchArchive(
   snapshot: any,
   options: { batchSize?: number; existing?: MatchRecord[] } = {}
