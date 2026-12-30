@@ -6,6 +6,7 @@ import ShareWidget from "./share-widget";
 import SiteNav from "./site-nav";
 import SiteFooter from "./site-footer";
 import SelectionStatusCard from "./selection-status-card";
+import CtaLabel from "./cta-arrow";
 import styles from "./mockup/mockup.module.css";
 import { filterUpcomingFixtures, groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bsd";
@@ -1413,7 +1414,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {t("betOnCurrentMatch")}
+                  <CtaLabel>{t("betOnCurrentMatch")}</CtaLabel>
                 </a>
               ) : null}
             </section>
@@ -1662,7 +1663,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {t("betOnNextMatch")}
+                  <CtaLabel>{t("betOnNextMatch")}</CtaLabel>
                 </a>
               ) : null}
             </section>
@@ -1703,7 +1704,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t("betOnTroyPlayerMarkets")}
+                <CtaLabel>{t("betOnTroyPlayerMarkets")}</CtaLabel>
               </a>
             </div>
           </section>
@@ -1903,7 +1904,7 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
 
             <div className={styles.upcomingScheduleFooter}>
               <Link className={styles.upcomingScheduleCta} href="/schedule">
-                All of Troy's fixtures & where to watch on Irish TV →
+                <CtaLabel>All of Troy's fixtures & where to watch on Irish TV →</CtaLabel>
               </Link>
             </div>
           </section>

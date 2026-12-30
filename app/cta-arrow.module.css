@@ -1,0 +1,12 @@
+.ctaLabel {
+  display: inline;
+  color: inherit;
+  font: inherit;
+}
+
+.ctaArrow {
+  color: inherit;
+  font-size: 1em;
+  font-weight: inherit;
+  line-height: inherit;
+}
