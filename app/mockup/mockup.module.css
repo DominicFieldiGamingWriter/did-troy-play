@@ -995,7 +995,7 @@
 .nextMatchExtraMarket .oddsLabel {
   margin:0 0 7px;
   color:#000;
-  font-size:9px;
+  font-size:10px;
   font-weight:800;
   line-height:1.2;
   letter-spacing:1px;
@@ -1030,7 +1030,7 @@
   .nextMatchExtraOdds { gap:6px; }
   .nextMatchExtraMarket { padding:8px; }
   .nextMatchExtraMarket .oddsGrid { gap:5px; }
-  .nextMatchExtraMarket .odd { padding:7px 8px; }
+  .nextMatchExtraMarket .odd { padding:8px; }
   .nextMatchExtraMarket .odd span {
     color:#52647b;
     font-size:10px;
@@ -1046,7 +1046,7 @@
     justify-content:center;
     align-items:center;
     gap:2px;
-    padding:6px 8px;
+    padding:8px;
   }
   .nextMatchExtraMarket .odd span { letter-spacing:0; }
 }
