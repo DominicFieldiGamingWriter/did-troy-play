@@ -3,6 +3,7 @@ import InnerPage from "../inner-page";
 import styles from "../seo-pages.module.css";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
+export const revalidate = 90;
 export const metadata: Metadata = staticTroyMetadata("privacy");
 
 export default function PrivacyPage() {

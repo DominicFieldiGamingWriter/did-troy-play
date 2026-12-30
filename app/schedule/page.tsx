@@ -15,7 +15,7 @@ import { troyBreadcrumbJsonLd, troyFaqJsonLd } from "../../lib/json-ld";
 import { troyPageMetadata } from "../../lib/page-metadata";
 import { TROY_SCHEDULE_OG_IMAGE, absoluteUrl } from "../../lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 20;
 export const maxDuration = 60;
 
 const TITLE = "Troy Parrott Next Match & Schedule | Did Troy Play?";

@@ -10,8 +10,19 @@ import { buildMatchSummary, formatMatchDate, isIndexableMatch, scoreLabel } from
 import { matchPageUrl, troyBreadcrumbJsonLd, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
 import { troyPageMetadata } from "../../../lib/page-metadata";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 90;
 export const maxDuration = 60;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const matches = await getTroyMatches();
+    return matches.map((match) => ({ slug: match.slug }));
+  } catch (error) {
+    console.error("Troy match static params lookup failed:", error);
+    return [];
+  }
+}
 
 export async function generateMetadata({
   params

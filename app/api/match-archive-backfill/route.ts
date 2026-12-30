@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { runSeasonMatchArchiveBackfill, runSeasonMatchArchiveBackfillUntil } from "../../../lib/match-archive";
+import { withUncachedTroyMatchData } from "../../../lib/troy-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,12 +33,17 @@ export async function GET(request: Request) {
 
   try {
     const full = new URL(request.url).searchParams.get("full") === "1";
-    const result = full
-      ? await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000)
-      : await runSeasonMatchArchiveBackfill();
+    const result = await withUncachedTroyMatchData(() => full
+      ? runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000)
+      : runSeasonMatchArchiveBackfill());
+    revalidateTag("troy-match-archive", { expire: 0 });
+    revalidateTag("troy-player-page", { expire: 0 });
+    revalidateTag("troy-match-data", { expire: 0 });
+    revalidatePath("/");
     revalidatePath("/matches");
     revalidatePath("/stats");
     revalidatePath("/ireland");
+    revalidatePath("/schedule");
     revalidatePath("/sitemap.xml");
     return NextResponse.json({
       ok: true,

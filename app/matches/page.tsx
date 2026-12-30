@@ -7,7 +7,7 @@ import { buildMatchSummary, formatMatchDate, scoreLabel } from "../../lib/match-
 import { troyPersonJsonLd, troyWebsiteJsonLd } from "../../lib/json-ld";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 90;
 export const maxDuration = 60;
 export const metadata: Metadata = staticTroyMetadata("matches");
 
