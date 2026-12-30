@@ -21,13 +21,13 @@ export const TROY_FIXTURE_OVERRIDES: Record<number, TroyFixtureOverride> = {
   655486: {
     venue: "Aviva Stadium, Dublin",
     competition: "Republic of Ireland · UEFA Nations League play-off",
-    stageLabel: "Play-off · First leg",
+    stageLabel: "First leg",
     leg: "first"
   },
   655499: {
     venue: "Stadion Poljud, Split",
     competition: "Republic of Ireland · UEFA Nations League play-off",
-    stageLabel: "Play-off · Second leg",
+    stageLabel: "Second leg",
     leg: "second"
   }
 };

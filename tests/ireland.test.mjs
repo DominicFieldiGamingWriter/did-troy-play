@@ -148,8 +148,14 @@ test("Croatia overrides use play-off labels, venues and Irish clock-change times
   assert.equal(first.venue_name, "Aviva Stadium, Dublin");
   assert.equal(second.venue_name, "Stadion Poljud, Split");
   assert.match(first.competition_name, /UEFA Nations League play-off/);
-  assert.equal(first.stage_label, "Play-off · First leg");
-  assert.equal(second.stage_label, "Play-off · Second leg");
+  assert.equal(first.stage_label, "First leg");
+  assert.equal(second.stage_label, "Second leg");
+  assert.equal(`${first.competition_name} · ${first.stage_label}`, "Republic of Ireland · UEFA Nations League play-off · First leg");
+  assert.equal(`${second.competition_name} · ${second.stage_label}`, "Republic of Ireland · UEFA Nations League play-off · Second leg");
+  const scheduleSource = readFileSync(new URL("../lib/schedule.ts", import.meta.url), "utf8");
+  assert.match(scheduleSource, /UEFA Nations League play-off · \$\{legLabel\}/);
+  assert.doesNotMatch(scheduleSource, /Play-off · First leg/);
+  assert.doesNotMatch(scheduleSource, /Play-off · Second leg/);
   assert.doesNotMatch(first.stage_name, /Qualification Round 1/);
   assert.equal(formatIrishKickoff(first.date, true), "Sat, 27 Mar 2027 · 19:45 Irish time (GMT)");
   assert.equal(formatIrishKickoff(second.date, true), "Tue, 30 Mar 2027 · 19:45 Irish time (IST)");
@@ -177,7 +183,7 @@ test("Ireland FAQ next-fixture copy matches the Croatia first leg", () => {
     kickoff: "2027-03-27T19:45:00.000Z",
     kickoffConfirmed: true,
     kickoffLabel: "Sat, 27 Mar 2027 · 19:45 Irish time (GMT)",
-    competition: "Republic of Ireland · UEFA Nations League play-off · Play-off · First leg",
+    competition: "Republic of Ireland · UEFA Nations League play-off · First leg",
     homeAway: "Home",
     venue: "Aviva Stadium, Dublin",
     teamType: "national",

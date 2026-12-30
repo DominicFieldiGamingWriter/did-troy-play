@@ -158,8 +158,10 @@ export function normaliseScheduleCompetition(fixture: any, fallback = ""): strin
   if (leagueId === 64 || /nations league/i.test(competitionName(fixture))) {
     if (isIrelandPlayoffFixture(fixture)) {
       const leg = irelandPlayoffLeg(fixture);
-      const legLabel = leg === "first" ? "Play-off · First leg" : leg === "second" ? "Play-off · Second leg" : "Play-off";
-      return `Republic of Ireland · UEFA Nations League ${legLabel}`;
+      const legLabel = leg === "first" ? "First leg" : leg === "second" ? "Second leg" : "";
+      return legLabel
+        ? `Republic of Ireland · UEFA Nations League play-off · ${legLabel}`
+        : "Republic of Ireland · UEFA Nations League play-off";
     }
     return "Republic of Ireland · UEFA Nations League";
   }
