@@ -10,7 +10,7 @@ import { troyBreadcrumbJsonLd, troyFaqJsonLd, troyPersonJsonLd } from "../../lib
 import { troyPageMetadata } from "../../lib/page-metadata";
 import type { ScheduleFixtureView } from "../../lib/schedule";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 20;
 export const maxDuration = 60;
 
 const TITLE = "Troy Parrott Ireland: Caps & Goals | Did Troy Play?";

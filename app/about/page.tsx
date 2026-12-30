@@ -5,6 +5,7 @@ import { getTroyTranslation } from "../../lib/troy-language";
 import { troyPersonJsonLd, troyWebsiteJsonLd } from "../../lib/json-ld";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
+export const revalidate = 90;
 export const metadata: Metadata = staticTroyMetadata("about");
 
 export default function AboutPage() {

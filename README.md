@@ -59,3 +59,7 @@ npm run build
 ```
 
 `npm run build` runs the logic tests first, then `next build`.
+
+## Caching
+
+Hamza `/api/troy-match-data` responses are cached for 90 seconds while Troy is idle, and for 20 seconds during a live match or the homepage kick-off / team-sheet window. Archive backfill still bypasses that cache. Visitor pages use ISR on the same windows: `/`, `/schedule` and `/ireland` revalidate every 20 seconds so scores and the Next Match box stay fresh; `/matches`, `/stats`, match pages, `/about`, `/faq`, `/privacy` and the sitemap revalidate every 90 seconds. `/api/lineup-status` stays uncached for live team sheets.

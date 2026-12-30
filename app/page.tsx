@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { TROY_OG_IMAGE } from "../lib/seo";
 import TroyPlayPage, { getTroyShareMetadata } from "./troy-play-page";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 20;
 
 const siteUrl = process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://didtroyplay.com";
 

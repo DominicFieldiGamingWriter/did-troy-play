@@ -33,7 +33,9 @@ import {
   type TeamSource
 } from "./match-archive-logic";
 import { competitionTextFromFixture, isPublishableFixture, isPublishableMatch } from "./match-eligibility";
+import { unstable_cache } from "next/cache";
 import { getSupabaseReadOnly } from "./supabase";
+import { TROY_IDLE_REVALIDATE_SECONDS, withUncachedTroyMatchData } from "./troy-cache";
 
 const ARCHIVE_TABLE = "troy_match_archive";
 const ARCHIVE_LIMIT = 80;
@@ -197,7 +199,7 @@ async function collectSeasonSources(snapshot: any): Promise<{ playerId: number; 
   return { playerId, sources, seasonStart: seasonStartIso() };
 }
 
-export async function readArchivedMatches(): Promise<MatchRecord[]> {
+async function loadArchivedMatches(): Promise<MatchRecord[]> {
   try {
     const { data, error } = await getSupabaseReadOnly()
       .from(ARCHIVE_TABLE)
@@ -218,30 +220,62 @@ export async function readArchivedMatches(): Promise<MatchRecord[]> {
   }
 }
 
-export async function readArchivedMatchUpdatedAt(): Promise<Map<number, string>> {
-  const updatedAtById = new Map<number, string>();
+const getCachedArchivedMatches = unstable_cache(
+  loadArchivedMatches,
+  ["troy-archived-matches"],
+  {
+    revalidate: TROY_IDLE_REVALIDATE_SECONDS,
+    tags: ["troy-match-archive"]
+  }
+);
+
+export async function readArchivedMatches(): Promise<MatchRecord[]> {
+  return getCachedArchivedMatches();
+}
+
+export async function readArchivedMatchesUncached(): Promise<MatchRecord[]> {
+  return loadArchivedMatches();
+}
+
+async function loadArchivedMatchUpdatedAt(): Promise<Array<[number, string]>> {
+  const updatedAtEntries: Array<[number, string]> = [];
   try {
     const { data, error } = await getSupabaseReadOnly()
       .from(ARCHIVE_TABLE)
       .select("fixture_id, updated_at")
       .order("kickoff_at", { ascending: false });
     if (error) {
-      if (missingRelation(error)) return lastSuccessfulArchiveUpdatedAt ?? updatedAtById;
+      if (missingRelation(error)) return lastSuccessfulArchiveUpdatedAt ? [...lastSuccessfulArchiveUpdatedAt.entries()] : updatedAtEntries;
       throw error;
     }
+    const updatedAtById = new Map<number, string>();
     for (const row of data ?? []) {
       const id = Number(row?.fixture_id);
       const updatedAt = typeof row?.updated_at === "string" ? row.updated_at : "";
       if (Number.isSafeInteger(id) && id > 0 && updatedAt) {
         updatedAtById.set(id, updatedAt);
+        updatedAtEntries.push([id, updatedAt]);
       }
     }
     lastSuccessfulArchiveUpdatedAt = updatedAtById;
   } catch (error) {
     if (!missingRelation(error)) console.error("Troy match archive timestamp lookup failed:", error);
-    return lastSuccessfulArchiveUpdatedAt ?? updatedAtById;
+    return lastSuccessfulArchiveUpdatedAt ? [...lastSuccessfulArchiveUpdatedAt.entries()] : updatedAtEntries;
   }
-  return updatedAtById;
+  return updatedAtEntries;
+}
+
+const getCachedArchivedMatchUpdatedAt = unstable_cache(
+  loadArchivedMatchUpdatedAt,
+  ["troy-archived-match-updated-at"],
+  {
+    revalidate: TROY_IDLE_REVALIDATE_SECONDS,
+    tags: ["troy-match-archive"]
+  }
+);
+
+export async function readArchivedMatchUpdatedAt(): Promise<Map<number, string>> {
+  return new Map(await getCachedArchivedMatchUpdatedAt());
 }
 
 function archiveWriterToken(): string {
@@ -279,7 +313,7 @@ async function archiveUpdatedRecently(withinMs = 5 * 60_000): Promise<boolean> {
 }
 
 async function archiveNeedsRewrite(): Promise<boolean> {
-  const existing = await readArchivedMatches();
+  const existing = await readArchivedMatchesUncached();
   if (existing.length === 0) return true;
   return existing.some((record) => needsAppearanceRewrite(record) || !isPublishableMatch(record));
 }
@@ -294,10 +328,12 @@ export function scheduleSeasonArchiveBackfill() {
 
   const run = async () => {
     try {
-      const rewrite = await archiveNeedsRewrite();
-      if (!rewrite && await archiveUpdatedRecently()) return;
-      if (rewrite) await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000);
-      else await runSeasonMatchArchiveBackfill();
+      await withUncachedTroyMatchData(async () => {
+        const rewrite = await archiveNeedsRewrite();
+        if (!rewrite && await archiveUpdatedRecently()) return;
+        if (rewrite) await runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000);
+        else await runSeasonMatchArchiveBackfill();
+      });
     } catch (error) {
       console.error("Background Troy match archive backfill failed:", error);
     }
@@ -397,15 +433,17 @@ export async function backfillSeasonMatchArchive(
 }
 
 export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_SIZE) {
-  const supabase = getSupabaseReadOnly();
-  const { data, error } = await supabase.from("troy_player_page").select("*").eq("id", 1).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Troy player page row is missing.");
+  return withUncachedTroyMatchData(async () => {
+    const supabase = getSupabaseReadOnly();
+    const { data, error } = await supabase.from("troy_player_page").select("*").eq("id", 1).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("Troy player page row is missing.");
 
-  const existing = await readArchivedMatches();
-  const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
-  await saveArchivedMatches(result.matches);
-  return result;
+    const existing = await readArchivedMatchesUncached();
+    const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
+    await saveArchivedMatches(result.matches);
+    return result;
+  });
 }
 
 export async function runSeasonMatchArchiveBackfillUntil(deadlineMs: number, batchSize = BACKFILL_BATCH_SIZE) {

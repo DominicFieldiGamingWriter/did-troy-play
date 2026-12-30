@@ -5,6 +5,7 @@ import { troyFaqItems } from "../../lib/faq";
 import { troyFaqJsonLd, troyPersonJsonLd } from "../../lib/json-ld";
 import { staticTroyMetadata } from "../../lib/page-metadata";
 
+export const revalidate = 90;
 export const metadata: Metadata = staticTroyMetadata("faq");
 
 export default function FaqPage() {

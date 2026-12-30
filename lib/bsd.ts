@@ -1,4 +1,10 @@
-const PROXY_URL = "https://www.didhamzaplay.com/api/troy-match-data";
+import {
+  isTroyMatchDataCacheBypassed,
+  troyDataRevalidateSeconds
+} from "./troy-cache";
+import { getCachedTroyPlayerPage } from "./troy-player-page";
+
+const DEFAULT_PROXY_URL = "https://www.didhamzaplay.com/api/troy-match-data";
 
 type ProxyResult = {
   ok: boolean;
@@ -15,6 +21,21 @@ type ProxyResult = {
   error?: string;
 };
 
+function proxyUrl(): string {
+  const override = process.env.TROY_DATA_PROXY_URL?.trim();
+  return override || DEFAULT_PROXY_URL;
+}
+
+async function currentTroyMatchDataRevalidateSeconds(): Promise<number> {
+  try {
+    const snapshot = await getCachedTroyPlayerPage();
+    return troyDataRevalidateSeconds(snapshot);
+  } catch (error) {
+    console.error("Troy cache TTL lookup failed:", error);
+    return 20;
+  }
+}
+
 async function fetchTroyMatchData(params: Record<string, string | number>): Promise<ProxyResult | null> {
   const token = process.env.TROY_DATA_PROXY_TOKEN;
   if (!token) {
@@ -22,7 +43,7 @@ async function fetchTroyMatchData(params: Record<string, string | number>): Prom
     return null;
   }
 
-  const url = new URL(PROXY_URL);
+  const url = new URL(proxyUrl());
   for (const [key, value] of Object.entries(params)) {
     if (typeof value === "number") {
       if (Number.isSafeInteger(value) && value > 0) url.searchParams.set(key, String(value));
@@ -31,10 +52,19 @@ async function fetchTroyMatchData(params: Record<string, string | number>): Prom
     if (typeof value === "string" && value.trim()) url.searchParams.set(key, value.trim());
   }
 
+  const href = url.toString();
+  const bypassCache = isTroyMatchDataCacheBypassed();
+  const revalidate = bypassCache ? 0 : await currentTroyMatchDataRevalidateSeconds();
+
   try {
-    const response = await fetch(url, {
+    const response = await fetch(href, {
       headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store"
+      ...(bypassCache
+        ? { cache: "no-store" as const }
+        : {
+            cache: "force-cache" as const,
+            next: { revalidate, tags: ["troy-match-data"] }
+          })
     });
     if (!response.ok) {
       console.error("Troy match-data proxy returned HTTP", response.status);

@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { loadTroySchedule } from "../../../lib/schedule";
+import { getTroySnapshot } from "../../../lib/match-catalog";
+import {
+  TROY_IDLE_REVALIDATE_SECONDS,
+  TROY_LIVE_REVALIDATE_SECONDS,
+  troySnapshotNeedsFreshData
+} from "../../../lib/troy-cache";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 20;
 
 export async function GET() {
-  const payload = await loadTroySchedule();
+  const [payload, snapshot] = await Promise.all([loadTroySchedule(), getTroySnapshot()]);
+  const ttl = troySnapshotNeedsFreshData(snapshot)
+    ? TROY_LIVE_REVALIDATE_SECONDS
+    : TROY_IDLE_REVALIDATE_SECONDS;
   return NextResponse.json(payload, {
-    headers: { "Cache-Control": "no-store, max-age=0" }
+    headers: {
+      "Cache-Control": `public, s-maxage=${ttl}, stale-while-revalidate=${ttl}`
+    }
   });
 }
