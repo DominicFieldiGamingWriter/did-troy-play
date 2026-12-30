@@ -8,6 +8,7 @@ const footerNavSource = readFileSync(new URL("../app/footer-nav.tsx", import.met
 const innerPageSource = readFileSync(new URL("../app/inner-page.tsx", import.meta.url), "utf8");
 const homeSource = readFileSync(new URL("../app/troy-play-page.tsx", import.meta.url), "utf8");
 const navSource = readFileSync(new URL("../app/site-nav.tsx", import.meta.url), "utf8");
+const notFoundSource = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
 
 test("footer links match the site routes and omit the current page", () => {
   assert.deepEqual(
@@ -41,7 +42,10 @@ test("footer links match the site routes and omit the current page", () => {
   assert.equal(isCurrentFooterPage("/schedule", "/"), false);
   assert.equal(isCurrentFooterPage("/faq", "/"), false);
   assert.equal(isCurrentFooterPage("/matches", "/matches"), true);
-  assert.equal(isCurrentFooterPage("/matches/2026-12-21-athletic-club-vs-real-betis-215680", "/matches"), true);
+  assert.equal(isCurrentFooterPage("/matches/", "/matches"), true);
+  assert.equal(isCurrentFooterPage("/matches", "/matches/"), true);
+  assert.equal(isCurrentFooterPage("/matches/2026-12-21-athletic-club-vs-real-betis-215680", "/matches"), false);
+  assert.equal(isCurrentFooterPage("/matches/2026-12-21-athletic-club-vs-real-betis-215680/", "/matches"), false);
   assert.equal(isCurrentFooterPage("/schedule", "/schedule"), true);
   assert.equal(isCurrentFooterPage("/about", "/privacy"), false);
 
@@ -61,7 +65,15 @@ test("footer links match the site routes and omit the current page", () => {
 
   const matchDetailFooter = footerNavLinks("/matches/2026-12-21-athletic-club-vs-real-betis-215680");
   assert.equal(matchDetailFooter.some((link) => link.href === "/"), true);
-  assert.equal(matchDetailFooter.some((link) => link.href === "/matches"), false);
+  assert.equal(matchDetailFooter.some((link) => link.href === "/matches"), true);
+
+  const trailingSlashMatchesFooter = footerNavLinks("/matches/");
+  assert.equal(trailingSlashMatchesFooter.some((link) => link.href === "/matches"), false);
+
+  const notFoundFooter = footerNavLinks("/this-page-does-not-exist");
+  assert.equal(notFoundFooter[0]?.href, "/");
+  assert.equal(notFoundFooter.some((link) => link.href === "/"), true);
+  assert.equal(notFoundFooter.some((link) => link.href === "/matches"), true);
 
   const statsFooter = footerNavLinks("/stats");
   assert.equal(statsFooter.some((link) => link.href === "/"), true);
@@ -78,4 +90,14 @@ test("every page footer places navigation links below the copyright", () => {
   assert.match(innerPageSource, /<SiteFooter \/>/);
   assert.match(homeSource, /<SiteFooter \/>/);
   assert.doesNotMatch(homeSource, /<Link href="\/schedule">Schedule<\/Link>/);
+});
+
+test("the 404 page uses the branded header and the shared site footer", () => {
+  assert.match(notFoundSource, /InnerPage/);
+  assert.match(notFoundSource, /Page not found/);
+  assert.match(notFoundSource, /href="\/"/);
+  assert.match(notFoundSource, /homepage/);
+  assert.doesNotMatch(notFoundSource, /href: "\/", label: "Home"/);
+  assert.match(innerPageSource, /<SiteNav \/>/);
+  assert.doesNotMatch(navSource, /href: "\/", label: "Home"/);
 });
