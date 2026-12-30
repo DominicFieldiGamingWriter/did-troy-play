@@ -8,9 +8,15 @@ export const FOOTER_LINKS = [
   { href: "/privacy", label: "Privacy" }
 ] as const;
 
+function normalizeFooterPath(pathname: string) {
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
+
 export function isCurrentFooterPage(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return normalizeFooterPath(pathname) === normalizeFooterPath(href);
 }
 
 export function footerNavLinks(pathname: string) {
