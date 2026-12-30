@@ -23,6 +23,23 @@ export function irishTimeZoneAbbrev(value: string): "GMT" | "IST" {
   return hour === (utcHour + 1) % 24 ? "IST" : "GMT";
 }
 
+export function formatIrishLongDate(value: string): string {
+  const parsed = parseDate(value);
+  if (!parsed) return "";
+  const parts = new Intl.DateTimeFormat("en-IE", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: IRISH_ZONE
+  }).formatToParts(parsed);
+  const weekday = parts.find((part) => part.type === "weekday")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  return `${weekday}, ${day} ${month} ${year}`;
+}
+
 export function formatIrishDate(value: string): string {
   const parsed = parseDate(value);
   if (!parsed) return "";

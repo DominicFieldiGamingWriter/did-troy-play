@@ -287,7 +287,7 @@ export default async function SchedulePage() {
                     <tr key={`ireland-${fixture.id}`}>
                       <td data-label="Date">{fixture.kickoff ? <time dateTime={fixture.kickoff}>{fixture.kickoffLabel.split(" · ")[0]}</time> : "Date TBC"}</td>
                       <td data-label="Match"><FixtureName fixture={fixture} /></td>
-                      <td data-label="Venue">{fixture.venue || "—"}</td>
+                      <td data-label="Venue">{fixture.venue || "Venue TBC"}</td>
                       <td data-label="Irish kick-off">
                         {fixture.kickoffConfirmed && fixture.kickoff
                           ? fixture.kickoffLabel.replace(`${fixture.kickoffLabel.split(" · ")[0]} · `, "")
@@ -308,6 +308,10 @@ export default async function SchedulePage() {
             </p>
           </>
         ) : null}
+
+        <p className={styles.proseNote}>
+          For all of Troy&apos;s international caps, goals and results, visit our <Link href="/ireland">Troy Parrott and the Republic of Ireland hub</Link>.
+        </p>
 
         <h2 className={styles.sectionTitle}>Recent Real Betis matches</h2>
         <ul className={styles.recentList}>

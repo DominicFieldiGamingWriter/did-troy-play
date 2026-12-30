@@ -31,6 +31,9 @@ export default async function StatsPage() {
       <p className={`${styles.lead} ${styles.seasonLink}`}>
         <Link href="/matches">See the {matches.length} matches from this season</Link>
       </p>
+      <p className={styles.lead}>
+        Looking for his international record? See <Link href="/ireland">Troy Parrott&apos;s career caps and goals for Ireland</Link>.
+      </p>
     </InnerPage>
   );
 }

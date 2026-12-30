@@ -1906,6 +1906,9 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
               <Link className={styles.upcomingScheduleCta} href="/schedule">
                 <CtaLabel>All of Troy's fixtures & where to watch on Irish TV →</CtaLabel>
               </Link>
+              <p className={styles.upcomingIrelandLink}>
+                See <Link href="/ireland">Troy Parrott&apos;s Republic of Ireland caps, goals and next fixtures</Link>.
+              </p>
             </div>
           </section>
 

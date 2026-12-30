@@ -5,6 +5,7 @@ import { getTroySiteUrl } from "../lib/seo";
 import {
   TROY_ABOUT_UPDATED_AT,
   TROY_FAQ_UPDATED_AT,
+  TROY_IRELAND_UPDATED_AT,
   TROY_PRIVACY_UPDATED_AT,
   TROY_SCHEDULE_UPDATED_AT,
   latestTimestamp,
@@ -43,6 +44,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         snapshot?.last_full_refresh_at,
         snapshot?.updated_at,
         snapshot?.last_fixture_discovery_at
+      )
+    },
+    {
+      url: `${siteUrl}/ireland`,
+      lastModified: latestTimestamp(
+        TROY_IRELAND_UPDATED_AT,
+        snapshot?.last_full_refresh_at,
+        snapshot?.updated_at,
+        snapshot?.last_fixture_discovery_at,
+        ...matches
+          .filter((match) => /ireland/i.test(`${match.trackedTeam} ${match.home} ${match.away}`))
+          .map((match) => matchLastModified(match.kickoff, archiveUpdatedAt.get(match.id)))
       )
     },
     { url: `${siteUrl}/stats`, lastModified: latestMatchAt },

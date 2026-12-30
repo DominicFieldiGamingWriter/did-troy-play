@@ -4,6 +4,10 @@ export type TroyFixtureOverride = {
   home?: RegExp;
   away?: RegExp;
   datePrefix?: string;
+  venue?: string;
+  competition?: string;
+  stageLabel?: string;
+  leg?: "first" | "second";
 };
 
 export const TROY_FIXTURE_OVERRIDES: Record<number, TroyFixtureOverride> = {
@@ -13,6 +17,18 @@ export const TROY_FIXTURE_OVERRIDES: Record<number, TroyFixtureOverride> = {
   },
   215726: {
     kickoff_confirmed: false
+  },
+  655486: {
+    venue: "Aviva Stadium, Dublin",
+    competition: "Republic of Ireland · UEFA Nations League play-off",
+    stageLabel: "Play-off · First leg",
+    leg: "first"
+  },
+  655499: {
+    venue: "Stadion Poljud, Split",
+    competition: "Republic of Ireland · UEFA Nations League play-off",
+    stageLabel: "Play-off · Second leg",
+    leg: "second"
   }
 };
 
@@ -103,6 +119,28 @@ function kickoffsMatch(left: string | null, right: string | undefined): boolean 
   return Math.abs(Date.parse(left) - Date.parse(right)) < 60_000;
 }
 
+function applyOverrideDisplayFields(fixture: any, override: TroyFixtureOverride | null): any {
+  if (!override) return fixture;
+  const next = { ...fixture };
+  if (override.venue) {
+    next.venue_name = override.venue;
+    next.venue = typeof next.venue === "object" && next.venue
+      ? { ...next.venue, name: override.venue }
+      : { name: override.venue };
+  }
+  if (override.competition) {
+    next.competition = override.competition;
+    next.competition_name = override.competition;
+    next.league_name = override.competition;
+  }
+  if (override.stageLabel) next.stage_label = override.stageLabel;
+  if (override.leg) next.playoff_leg = override.leg;
+  if (override.stageLabel || override.competition) {
+    next.stage_name = override.stageLabel || override.competition;
+  }
+  return next;
+}
+
 export function applyTroyFixtureOverride(fixture: any): any {
   if (!fixture || typeof fixture !== "object") return fixture;
   const override = overrideForFixture(fixture);
@@ -119,16 +157,16 @@ export function applyTroyFixtureOverride(fixture: any): any {
   const dateMatched = !override.kickoff || kickoffsMatch(currentKickoff, override.kickoff);
   const providerConfirmed = fixture.kickoff_confirmed === true && !isPlaceholderKickoff(currentKickoff);
   if (dateMatched && (override.kickoff_confirmed !== false || providerConfirmed)) {
-    return {
+    return applyOverrideDisplayFields({
       ...fixture,
       kickoff_confirmed: providerConfirmed
         ? true
         : (override.kickoff_confirmed ?? fixture.kickoff_confirmed ?? !isPlaceholderKickoff(currentKickoff))
-    };
+    }, override);
   }
 
   const nextKickoff = override.kickoff ?? currentKickoff;
-  return {
+  return applyOverrideDisplayFields({
     ...fixture,
     date: nextKickoff,
     kickoff: nextKickoff,
@@ -138,7 +176,7 @@ export function applyTroyFixtureOverride(fixture: any): any {
       ? { ...fixture.time, kickoff_at: nextKickoff, start_time: nextKickoff }
       : fixture.time,
     kickoff_confirmed: override.kickoff_confirmed ?? fixture.kickoff_confirmed ?? !isPlaceholderKickoff(nextKickoff)
-  };
+  }, override);
 }
 
 export function isTroyKickoffConfirmed(fixture: any): boolean {

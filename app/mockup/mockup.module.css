@@ -765,6 +765,18 @@
   outline:2px solid #111a29;
   outline-offset:2px;
 }
+.upcomingIrelandLink {
+  margin:10px 0 0;
+  color:#45556b;
+  font-size:13px;
+  line-height:1.5;
+}
+.upcomingIrelandLink a {
+  color:#111a29;
+  font-weight:800;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
 
 /* Neutral footer with consistent readable text and link colours. */
 .footer {

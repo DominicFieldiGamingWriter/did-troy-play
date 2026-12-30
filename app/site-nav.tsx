@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/matches", label: "Matches" },
   { href: "/schedule", label: "Schedule" },
   { href: "/stats", label: "Season" },
+  { href: "/ireland", label: "Ireland" },
   { href: "/faq", label: "FAQ" },
   { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" }
