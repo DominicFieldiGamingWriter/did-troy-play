@@ -454,12 +454,13 @@
 /* Dark treatment for the player biography panel. */
 .bioPanel {
   background:#111a29;
-  color:#fff;
-  border-color:#314b67;
-  box-shadow:0 15px 34px rgba(10,20,35,.16);
+  color:#ffffff;
+  border:1px solid #314b67;
+  box-shadow:0 15px 34px #0a142329;
 }
-.bioPanel h2 { color:#fff; }
-.bioPanel .bioText p { color:#d1dce7; }
+.bioPanel h2 { color:#ffffff; }
+.bioPanel .bioText p { color:#c7d8ea; }
+.bioPanel .bioPhotoCredit { color:#aab8cb; }
 
 
 .matchAnswerPillYes,.matchAnswerPillNo {
@@ -678,8 +679,7 @@
 
 
 /* Consistent light/dark card roles and neutral footer treatment. */
-.nextMatchPanel,
-.bioPanel {
+.nextMatchPanel {
   background:#fff;
   color:#111a29;
   border:1px solid #dce2eb;
@@ -700,44 +700,42 @@
 .nextMatchPanel .sectionTop h3 { color:#111a29; }
 .nextMatchPanel .sectionIntro { color:#718096; }
 .nextMatchPanel .xiNames { color:#52647b; }
-.bioPanel h2 { color:#111a29; }
-.bioPanel .bioText p { color:#45556b; }
 
-/* Upcoming fixtures use the same navy treatment as the live-match panel. */
+/* Upcoming fixtures stay light so neighbouring homepage cards alternate. */
 .upcomingFixturesPanel {
-  background:#111a29;
-  color:#f4f7fb;
-  border:1px solid #8fc3f4;
-  box-shadow:0 15px 34px rgba(10,20,35,.16);
+  background:#ffffff;
+  color:#111a29;
+  border:1px solid #dce2eb;
+  box-shadow:0 12px 30px #111a2912;
 }
 .upcomingFixturesPanel .sectionTop h2,
-.upcomingFixturesPanel .sectionTop h3 { color:#fff; }
-.upcomingFixturesPanel .groupTitle { color:#d1dce7; }
+.upcomingFixturesPanel .sectionTop h3 { color:#111a29; }
+.upcomingFixturesPanel .groupTitle { color:#45556b; }
 .upcomingFixturesPanel .fixtureGroup + .fixtureGroup {
-  border-top-color:#314156;
+  border-top-color:#e0e6ed;
 }
 .upcomingFixturesPanel .emptyFixtures,
 .upcomingFixturesPanel .oddsDisclosure,
-.upcomingFixturesPanel .sectionIntro { color:#aab8cb; }
-.upcomingFixturesPanel .fixtureItem { border-top-color:#314156; }
-.upcomingFixturesPanel .fixtureDate { color:#aab8cb; }
-.upcomingFixturesPanel .fixtureTeams { color:#f4f7fb; }
-.upcomingFixturesPanel .fixtureTeams span { color:#bdcbd9; }
+.upcomingFixturesPanel .sectionIntro { color:#7084a1; }
+.upcomingFixturesPanel .fixtureItem { border-top-color:#e0e6ed; }
+.upcomingFixturesPanel .fixtureDate { color:#7084a1; }
+.upcomingFixturesPanel .fixtureTeams { color:#111a29; }
+.upcomingFixturesPanel .fixtureTeams span { color:#52647b; }
 .upcomingFixturesPanel .miniOdds {
-  background:#182438;
-  border-color:#293850;
-  color:#bdcbd9;
+  background:#f8fafc;
+  border:1px solid #e0e6ed;
+  color:#52647b;
 }
-.upcomingFixturesPanel .miniOddsMarket { color:#bdcbd9; }
+.upcomingFixturesPanel .miniOddsMarket { color:#52647b; }
 .upcomingFixturesPanel .miniOdds strong,
 .upcomingFixturesPanel .miniOdds .miniOddLink strong,
-.upcomingFixturesPanel .miniOdds .miniOddPending strong { color:#fff; }
+.upcomingFixturesPanel .miniOdds .miniOddPending strong { color:#111a29; }
 .upcomingFixturesPanel .miniOddLink,
-.upcomingFixturesPanel .miniOddPending { color:#bdcbd9; }
+.upcomingFixturesPanel .miniOddPending { color:#52647b; }
 .upcomingScheduleFooter {
   margin-top:16px;
   padding-top:14px;
-  border-top:1px solid #314156;
+  border-top:1px solid #e0e6ed;
 }
 .upcomingScheduleCta {
   display:inline-flex;
@@ -746,10 +744,10 @@
   gap:6px;
   max-width:100%;
   padding:8px 14px;
-  border:1px solid #3d5a78;
+  border:1px solid #314a66;
   border-radius:9px;
-  background:#182438;
-  color:#f4f7fb;
+  background:#314a66;
+  color:#ffffff;
   font-size:12px;
   line-height:1.3;
   font-weight:800;
@@ -759,12 +757,12 @@
 }
 .upcomingScheduleCta:hover,
 .upcomingScheduleCta:focus-visible {
-  background:#22344c;
-  border-color:#8fc3f4;
-  color:#fff;
+  background:#24384f;
+  border-color:#24384f;
+  color:#ffffff;
 }
 .upcomingScheduleCta:focus-visible {
-  outline:2px solid #8fc3f4;
+  outline:2px solid #111a29;
   outline-offset:2px;
 }
 
@@ -1079,4 +1077,33 @@
     align-items:stretch;
   }
   .playerOddsCta { width:100%; }
+}
+
+/* Dark navy treatment for next-match player specials. */
+.playerOddsPanel {
+  background:#111a29;
+  color:#ffffff;
+  border:1px solid #314b67;
+  box-shadow:0 15px 34px #0a142329;
+}
+.playerOddsPanel .panelHeading,
+.playerOddsPanel h2,
+.playerOddsPanel h3 { color:#ffffff; }
+.playerOddsPanel .playerOddsSubtitle { color:#aab8cb; }
+.playerOddsPanel .playerOddsTile {
+  background:#182438;
+  border:1px solid #293850;
+}
+.playerOddsPanel .playerOddsTile:hover {
+  background:#1e2d45;
+  border-color:#293850;
+}
+.playerOddsPanel .playerOddsTile span { color:#bdcbd9; }
+.playerOddsPanel .playerOddsTile strong {
+  color:#ffffff;
+  font-weight:900;
+}
+.playerOddsPanel .playerOddsCta:focus-visible {
+  outline:2px solid #8fc3f4;
+  outline-offset:2px;
 }
