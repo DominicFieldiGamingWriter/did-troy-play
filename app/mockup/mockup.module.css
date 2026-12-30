@@ -972,6 +972,23 @@
   .nextMatchExtraMarket .odd { padding:7px 6px; }
   .nextMatchExtraMarket .odd strong { font-size:14px; }
 }
+@media (max-width:380px) {
+  .nextMatchExtraMarket,
+  .nextMatchExtraMarket .oddsGrid,
+  .nextMatchExtraMarket .odd { min-width:0; }
+  .nextMatchExtraMarket .odd {
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:2px;
+    padding:6px 5px;
+  }
+  .upcomingScheduleCta {
+    font-size:11px;
+    padding-left:10px;
+    padding-right:10px;
+  }
+}
 
 /* Always-visible next-match player odds card. */
 .playerOddsSubtitle {
