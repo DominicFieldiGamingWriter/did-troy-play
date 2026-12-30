@@ -22,6 +22,39 @@ test("Troy NO pills use the approved contrast colour", () => {
   assert.doesNotMatch(cssSource, /\.matchAnswerPillNo \{ color:#ff883e; \}/);
 });
 
+function contrastRatio(foreground, background) {
+  const channel = (hex, index) => {
+    const value = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (hex) =>
+    0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+  const lighter = Math.max(luminance(foreground), luminance(background));
+  const darker = Math.min(luminance(foreground), luminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test("homepage CTA, match-card labels and footer copyright meet WCAG AA contrast", () => {
+  const seoCss = readFileSync(new URL("../app/seo-pages.module.css", import.meta.url), "utf8");
+  assert.match(cssSource, /\.playerOddsCta \{[\s\S]*background:#127f50;/);
+  assert.match(cssSource, /\.playerOddsCta:hover \{[\s\S]*background:#117a4d;/);
+  assert.match(seoCss, /\.scheduleFilterActive \{ background: #127f50; border-color: #127f50; color: #fff; \}/);
+  assert.match(cssSource, /\.cardDetail \{ margin-top:6px; color:#52647b;/);
+  assert.match(cssSource, /\.nextMatchPanel \.cardDetail \{ color:#52647b; \}/);
+  assert.match(cssSource, /\.matchDetailHeading \{ margin-bottom:8px; color:#52647b;/);
+  assert.match(cssSource, /\.matchDetailSide span \{ color:#52647b;/);
+  assert.match(cssSource, /\.appearanceGrid span \{ color:#52647b;/);
+  assert.match(cssSource, /\.appearanceHighlights span \{ color:#52647b;/);
+  assert.match(cssSource, /\.footerCopyright,\n\.footerCopyright strong \{\n  color:#596174;/);
+  assert.match(cssSource, /\.odd span \{ color:#52647b;/);
+  assert.match(cssSource, /\.livePanel \.cardDetail \{ color:#c0cede; \}/);
+  assert.ok(contrastRatio("#ffffff", "#127f50") >= 4.5);
+  assert.ok(contrastRatio("#ffffff", "#117a4d") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#f1f5f8") >= 4.5);
+  assert.ok(contrastRatio("#596174", "#e5e7eb") >= 4.5);
+});
+
 test("Apple touch icons are installed in both Next.js locations", () => {
   const appIcon = readFileSync(new URL("../app/apple-icon.png", import.meta.url));
   const publicIcon = readFileSync(new URL("../public/apple-touch-icon.png", import.meta.url));

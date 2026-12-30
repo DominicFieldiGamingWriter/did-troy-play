@@ -306,7 +306,9 @@
   font-weight: 800;
   cursor: pointer;
 }
-.scheduleFilterActive { background: #169b62; border-color: #169b62; color: #fff; }
+.scheduleFilterActive { background: #127f50; border-color: #127f50; color: #fff; }
+.scheduleFilterActive:hover,
+.scheduleFilterActive:focus-visible { background: #117a4d; border-color: #117a4d; color: #fff; }
 .scheduleTableWrap { width: 100%; overflow-x: auto; margin: 0 0 12px; }
 .scheduleTable {
   width: 100%;
