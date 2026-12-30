@@ -6,7 +6,7 @@ create or replace function public.upsert_troy_match_archive(p_token text, p_matc
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path TO public, extensions
 as $$
 declare
   expected text;
