@@ -35,8 +35,8 @@ jobs:
           site_url="${SITE_URL:-https://didtroyplay.com}"
           token="${TROY_ARCHIVE_WRITER_TOKEN:-${CRON_SECRET:-}}"
           if [ -z "$token" ]; then
-            echo "No GitHub Actions secret is set for the archive backfill."
-            echo "Production will continue the backfill from TROY_ARCHIVE_WRITER_TOKEN on the Vercel project."
+            echo "::warning::Archive backfill skipped because the secret is missing."
+            echo "Backfill skipped because the secret is missing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           remaining=1
