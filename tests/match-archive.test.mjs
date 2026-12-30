@@ -345,6 +345,17 @@ test("archive writer migrations keep digest() on the extensions search path", ()
   assert.doesNotMatch(catalog, /scheduleSeasonArchiveBackfill/);
 });
 
+test("archive backfill workflow warns and stays green when the Actions secret is missing", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/match-archive-backfill.yml", import.meta.url), "utf8");
+  assert.match(workflow, /secrets\.TROY_ARCHIVE_WRITER_TOKEN/);
+  assert.match(workflow, /secrets\.CRON_SECRET/);
+  assert.match(workflow, /\/api\/match-archive-backfill\?full=1/);
+  assert.match(workflow, /::warning::Archive backfill skipped because the secret is missing\./);
+  assert.match(workflow, /Backfill skipped because the secret is missing\./);
+  assert.match(workflow, /GITHUB_STEP_SUMMARY/);
+  assert.match(workflow, /exit 0/);
+});
+
 test("serves a Republic of Ireland tricolour favicon", () => {
   const svg = readFileSync(new URL("../app/icon.svg", import.meta.url), "utf8");
   assert.match(svg, /#169B62/);
