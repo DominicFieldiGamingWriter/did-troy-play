@@ -55,6 +55,28 @@ test("homepage CTA, match-card labels and footer copyright meet WCAG AA contrast
   assert.ok(contrastRatio("#596174", "#e5e7eb") >= 4.5);
 });
 
+test("inner-page labels, dates, captions and breadcrumbs meet WCAG AA contrast", () => {
+  const seoCss = readFileSync(new URL("../app/seo-pages.module.css", import.meta.url), "utf8");
+  assert.match(seoCss, /\.navSep \{[\s\S]*color: #52647b;/);
+  assert.match(seoCss, /\.breadcrumbs \{[\s\S]*color: #52647b;/);
+  assert.match(seoCss, /\.meta \{[\s\S]*color: #52647b;/);
+  assert.match(seoCss, /\.stat span \{[\s\S]*color: #52647b;/);
+  assert.match(seoCss, /\.empty \{ color: #52647b;/);
+  assert.match(seoCss, /\.backLink \{[\s\S]*color: #52647b;/);
+  assert.match(seoCss, /\.heroLabel \{[\s\S]*color: #127f50;/);
+  assert.match(seoCss, /\.scheduleTable th \{ color: #52647b;/);
+  assert.match(seoCss, /\.scheduleTable td::before \{[\s\S]*color: #52647b;/);
+  assert.doesNotMatch(seoCss, /#7084a1|#8190a5|#8491a3/);
+  assert.doesNotMatch(seoCss, /\.heroLabel \{[^}]*color: #169b62;/);
+  assert.ok(contrastRatio("#52647b", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#f1f5f8") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#f4f7fa") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#eef2f7") >= 4.5);
+  assert.ok(contrastRatio("#52647b", "#f4fbf7") >= 4.5);
+  assert.ok(contrastRatio("#127f50", "#f4fbf7") >= 4.5);
+  assert.ok(contrastRatio("#aab8cb", "#111a29") >= 4.5);
+});
+
 test("Apple touch icons are installed in both Next.js locations", () => {
   const appIcon = readFileSync(new URL("../app/apple-icon.png", import.meta.url));
   const publicIcon = readFileSync(new URL("../public/apple-touch-icon.png", import.meta.url));
