@@ -1,3 +1,4 @@
+import { incidentAssistMatchesPlayer } from "./assist-match.ts";
 import type { MatchRecord } from "./match-record";
 
 function isIrelandSeniorTeam(name: string): boolean {
@@ -5,7 +6,7 @@ function isIrelandSeniorTeam(name: string): boolean {
   return normalised === "ireland" || normalised === "republic of ireland" || normalised === "ireland republic";
 }
 
-export const APPEARANCE_VERSION = 2;
+export const APPEARANCE_VERSION = 3;
 export const TROY_BETIS_START_ISO = "2026-08-20T00:00:00.000Z";
 export const TROY_AZ_START_ISO = "2026-07-01T00:00:00.000Z";
 export const TROY_AZ_END_ISO = "2026-08-20T00:00:00.000Z";
@@ -219,9 +220,15 @@ function incidentPlayerIds(incident: any): number[] {
   ].map((value) => Number(value)).filter((value) => Number.isSafeInteger(value) && value > 0);
 }
 
-function playerHasContribution(incidents: any[], playerId: number): boolean {
+function playerHasContribution(incidents: any[], playerId: number, playerName = ""): boolean {
   return incidents.some((incident) => {
-    if (!incidentPlayerIds(incident).includes(playerId) && Number(incident?.player_id) !== playerId && Number(incident?.assist_id) !== playerId) {
+    const assisted = incidentAssistMatchesPlayer(incident, playerId, playerName);
+    if (
+      !assisted &&
+      !incidentPlayerIds(incident).includes(playerId) &&
+      Number(incident?.player_id) !== playerId &&
+      Number(incident?.assist_id) !== playerId
+    ) {
       return false;
     }
     if (isSubstitution(incident)) {
@@ -284,7 +291,7 @@ export function classifyAppearance(
   playerStats: any[],
   incidents: any[],
   playerId: number,
-  options: { trackedTeamId?: number; trackedTeamName?: string } = {}
+  options: { trackedTeamId?: number; trackedTeamName?: string; playerName?: string } = {}
 ): AppearanceClassification {
   const sides = collectLineupSides(lineups);
   const trackedTeamId = Number(options.trackedTeamId) || 0;
@@ -326,7 +333,7 @@ export function classifyAppearance(
     Number(incident?.player_id ?? incident?.player?.id) === playerId
   ));
   const statsMinutes = minutesFromStats(Array.isArray(playerStats) ? playerStats : [playerStats], playerId);
-  const contribution = playerHasContribution(incidents, playerId);
+  const contribution = playerHasContribution(incidents, playerId, options.playerName);
   const played = started || Boolean(subOn) || (statsMinutes !== null && statsMinutes > 0) || contribution;
 
   if (played) {

@@ -9,7 +9,8 @@ import SelectionStatusCard from "./selection-status-card";
 import CtaLabel from "./cta-arrow";
 import styles from "./mockup/mockup.module.css";
 import { filterUpcomingFixtures, groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
-import { getEventOddsRows, getEventPlayerRating, getLeagueById } from "../lib/bsd";
+import { getEventOddsRows, getEventPlayerRating, getLeagueById, withTroyMatchDataBundle } from "../lib/bsd";
+import { defaultPlayerName, incidentAssistMatchesPlayer } from "../lib/assist-match";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
 import { formatPlayerOddsPrice, parsePlayerOdds } from "../lib/player-odds";
 import { fixtureFromMatchRecord, isPublishableFixture, isPublishableMatch } from "../lib/match-eligibility";
@@ -1030,7 +1031,8 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       const extracted = extractMatchRecord(
         lastFixture,
         lastFixture?.player_status ?? data.player_status?.latest_match ?? null,
-        Number(data.player_id) || 0
+        Number(data.player_id) || 0,
+        defaultPlayerName(Number(data.player_id) || 0, data.player_name)
       );
       return isIndexableMatch(extracted) && isPublishableMatch(extracted) ? extracted : null;
     })();
@@ -1065,14 +1067,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       .map((fixture: any) => Number(fixture?.league_id ?? fixture?.league?.id))
       .filter((id: number) => Number.isSafeInteger(id) && id > 0)
   ));
-  const leagueDetails = await Promise.all(
-    fixtureLeagueIds.map(async (id: number) => [id, await getLeagueById(id)] as const)
-  );
-  const competitionNamesByLeagueId = new Map<number, string>(
-    leagueDetails
-      .map(([id, league]) => [id, typeof league?.name === "string" ? league.name.trim() : ""] as const)
-      .filter((entry) => entry[1].length > 0)
-  );
 
   const latestStatus = resolveTroyLatestStatus(data, lastFixture);
 
@@ -1094,14 +1088,6 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
       lastFixture,
       latestStatus
     );
-
-  const benMatchRating =
-    latestPlayed && Number(appearance?.minutes) >= 10
-      ? await getEventPlayerRating(
-          Number(lastFixture?.id ?? lastFixture?.event_id),
-          Number(data.player_id)
-        )
-      : null;
 
   const events =
     getMatchEvents(
@@ -1150,9 +1136,11 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   const benAssisted =
     events.assists.some(
       (goal: any) =>
-        Number(
-          goal?.assist_id
-        ) === benPlayerId
+        incidentAssistMatchesPlayer(
+          goal,
+          benPlayerId,
+          defaultPlayerName(benPlayerId, data.player_name)
+        )
     );
 
   const latestDate =
@@ -1191,14 +1179,40 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
     ...(next ? [next] : []),
     ...listedUpcomingFixtures
   ];
-  const fixtureOddsResults = await Promise.all(
-    fixturesForOdds.map(async (fixture: any) => {
-      const fixtureId = Number(fixture?.id ?? fixture?.event_id);
-      return [
-        fixtureId,
-        fixtureId > 0 ? await getConsensusMatchOdds(fixture) : null
-      ] as const;
-    })
+  const ratingEventId = Number(lastFixture?.id ?? lastFixture?.event_id);
+  const ratingPlayerId = Number(data.player_id);
+  const shouldFetchRating = latestPlayed && Number(appearance?.minutes) >= 10;
+  const {
+    leagueDetails,
+    benMatchRating,
+    fixtureOddsResults
+  } = await withTroyMatchDataBundle({
+    oddsEventIds: fixturesForOdds.map((fixture: any) => Number(fixture?.id ?? fixture?.event_id)),
+    leagueIds: fixtureLeagueIds,
+    ratingEventId: shouldFetchRating ? ratingEventId : 0,
+    playerId: shouldFetchRating ? ratingPlayerId : 0
+  }, async () => {
+    const leagueDetails = await Promise.all(
+      fixtureLeagueIds.map(async (id: number) => [id, await getLeagueById(id)] as const)
+    );
+    const benMatchRating = shouldFetchRating
+      ? await getEventPlayerRating(ratingEventId, ratingPlayerId)
+      : null;
+    const fixtureOddsResults = await Promise.all(
+      fixturesForOdds.map(async (fixture: any) => {
+        const fixtureId = Number(fixture?.id ?? fixture?.event_id);
+        return [
+          fixtureId,
+          fixtureId > 0 ? await getConsensusMatchOdds(fixture) : null
+        ] as const;
+      })
+    );
+    return { leagueDetails, benMatchRating, fixtureOddsResults };
+  });
+  const competitionNamesByLeagueId = new Map<number, string>(
+    leagueDetails
+      .map(([id, league]) => [id, typeof league?.name === "string" ? league.name.trim() : ""] as const)
+      .filter((entry) => entry[1].length > 0)
   );
   const fixtureOddsById = new Map<number, any>(
     fixtureOddsResults.filter(([fixtureId]) => fixtureId > 0)

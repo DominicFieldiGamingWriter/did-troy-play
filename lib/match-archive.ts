@@ -32,6 +32,7 @@ import {
   selectSeniorClubTeam,
   type TeamSource
 } from "./match-archive-logic";
+import { countPlayerAssists, defaultPlayerName } from "./assist-match.ts";
 import { competitionTextFromFixture, isPublishableFixture, isPublishableMatch } from "./match-eligibility";
 import { unstable_cache } from "next/cache";
 import { getSupabaseReadOnly } from "./supabase";
@@ -94,13 +95,13 @@ async function enrichFixture(fixture: any, playerId: number, source: TeamSource)
     Array.isArray(playerStats) ? playerStats : [playerStats],
     incidents,
     playerId,
-    { trackedTeamId: source.teamId, trackedTeamName: source.teamName }
+    { trackedTeamId: source.teamId, trackedTeamName: source.teamName, playerName: defaultPlayerName(playerId) }
   );
   const goals = appearance.played
     ? incidents.filter((incident: any) => incident?.type === "goal" && Number(incident?.player_id) === playerId && incident?.is_own_goal !== true).length
     : 0;
   const assists = appearance.played
-    ? incidents.filter((incident: any) => incident?.type === "goal" && Number(incident?.assist_id) === playerId).length
+    ? countPlayerAssists(incidents, playerId, defaultPlayerName(playerId))
     : 0;
   const summary = formatAppearanceLabel({
     played: appearance.played,
@@ -132,7 +133,7 @@ async function enrichFixture(fixture: any, playerId: number, source: TeamSource)
     }
   };
 
-  const record = extractMatchRecord(enriched, enriched.player_status, playerId);
+  const record = extractMatchRecord(enriched, enriched.player_status, playerId, defaultPlayerName(playerId));
   if (!record) return null;
   return {
     ...record,
@@ -302,7 +303,12 @@ export async function backfillSeasonMatchArchive(
   const existingById = new Map((options.existing ?? []).map((record) => [record.id, record]));
   const archived = mergeMatchRecords([
     ...(options.existing ?? []),
-    extractMatchRecord(snapshot?.last_fixture, snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match, playerId),
+    extractMatchRecord(
+      snapshot?.last_fixture,
+      snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match,
+      playerId,
+      defaultPlayerName(playerId, snapshot?.player_name)
+    ),
     ...(Array.isArray(snapshot?.player_status?.completed_matches) ? snapshot.player_status.completed_matches : [])
   ]).filter((record) => isSeniorIrelandArchiveRecord(record) || Date.parse(record.kickoff) >= seasonStartMs);
 
