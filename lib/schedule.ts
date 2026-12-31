@@ -1,4 +1,4 @@
-import { getLeagueById } from "./bsd";
+import { getLeagueById, withTroyMatchDataBundle } from "./bsd";
 import { applyTroyFixtureOverride, fixtureKickoffValue, isTroyKickoffConfirmed } from "./fixture-overrides";
 import {
   isLiveFixture,
@@ -281,11 +281,12 @@ export async function loadTroySchedule(): Promise<SchedulePayload> {
       };
     }
 
-    const views = (await Promise.all(
-      mergeSnapshotFixtures(snapshot)
-        .filter(keepScheduleFixture)
-        .map((fixture) => toView(fixture, matches))
-    )).filter((fixture): fixture is ScheduleFixtureView => Boolean(fixture))
+    const scheduleFixtures = mergeSnapshotFixtures(snapshot).filter(keepScheduleFixture);
+    const views = (await withTroyMatchDataBundle({
+      leagueIds: scheduleFixtures.map((fixture) => leagueIdOf(fixture))
+    }, async () => Promise.all(
+      scheduleFixtures.map((fixture) => toView(fixture, matches))
+    ))).filter((fixture): fixture is ScheduleFixtureView => Boolean(fixture))
       .sort((a, b) => Date.parse(a.kickoff ?? "9999") - Date.parse(b.kickoff ?? "9999") || a.id - b.id);
 
     const lastUpdatedAt = snapshot.last_full_refresh_at ?? snapshot.updated_at ?? null;

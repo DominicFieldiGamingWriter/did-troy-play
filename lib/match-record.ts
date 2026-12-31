@@ -1,3 +1,5 @@
+import { countPlayerAssists, defaultPlayerName } from "./assist-match.ts";
+
 export type MatchRecord = {
   id: number;
   slug: string;
@@ -190,7 +192,8 @@ export function isIndexableMatch(record: MatchRecord | null): record is MatchRec
 export function extractMatchRecord(
   fixture: any,
   fallbackStatus: any = null,
-  playerId = 0
+  playerId = 0,
+  playerName = ""
 ): MatchRecord | null {
   const id = fixtureId(fixture);
   const kickoff = fixtureKickoff(fixture);
@@ -208,10 +211,9 @@ export function extractMatchRecord(
           !isOwnGoal(incident)
       ).length
     : 0;
-  const incidentAssists = playerId
-    ? incidentsOf(fixture).filter(
-        (incident) => incident?.type === "goal" && Number(incident?.assist_id) === playerId
-      ).length
+  const resolvedPlayerName = defaultPlayerName(playerId, playerName);
+  const incidentAssists = playerId || resolvedPlayerName
+    ? countPlayerAssists(incidentsOf(fixture), playerId, resolvedPlayerName)
     : 0;
   const incidentYellow = playerId
     ? playerIncidentCount(fixture, playerId, (incident) => incident?.type === "card" && isYellowCard(incident))
@@ -315,15 +317,16 @@ export function mergeMatchRecords(records: Array<MatchRecord | null | undefined>
 
 export function recordsFromSnapshot(snapshot: any): MatchRecord[] {
   const playerId = Number(snapshot?.player_id) || 0;
+  const playerName = defaultPlayerName(playerId, snapshot?.player_name);
   const latestStatus = snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match ?? null;
-  const latest = extractMatchRecord(snapshot?.last_fixture, latestStatus, playerId);
+  const latest = extractMatchRecord(snapshot?.last_fixture, latestStatus, playerId, playerName);
   const archived = Array.isArray(snapshot?.player_status?.completed_matches)
     ? snapshot.player_status.completed_matches
         .map((item: any) => {
           if (item?.slug && item?.id && item?.home && item?.away && item?.kickoff) {
             return item as MatchRecord;
           }
-          return extractMatchRecord(item, item?.player_status ?? item, playerId);
+          return extractMatchRecord(item, item?.player_status ?? item, playerId, playerName);
         })
         .filter(Boolean)
     : [];
