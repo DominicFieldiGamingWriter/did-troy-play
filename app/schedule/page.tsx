@@ -4,6 +4,11 @@ import InnerPage from "../inner-page";
 import styles from "../seo-pages.module.css";
 import ScheduleLive, { ScheduleFilterPills, ScheduleFixtureRow } from "./schedule-live";
 import { loadTroySchedule, type ScheduleFixtureView } from "../../lib/schedule";
+import { getTroyMatches } from "../../lib/match-catalog";
+import { recentBetisMatches } from "../../lib/recent-betis-matches";
+import { formatIrishDate } from "../../lib/irish-time";
+import { scoreLabel } from "../../lib/match-record";
+import { matchPagePath } from "../../lib/match-navigation";
 import { TROY_SCHEDULE_FAQ } from "../../lib/schedule-faq";
 import {
   CHAMPIONS_LEAGUE_NOTE_EXPIRES_AT,
@@ -62,7 +67,11 @@ function croatiaPlayoffActive(fixtures: ScheduleFixtureView[]): boolean {
 }
 
 export default async function SchedulePage() {
-  const schedule = await loadTroySchedule();
+  const [schedule, matches] = await Promise.all([
+    loadTroySchedule(),
+    getTroyMatches()
+  ]);
+  const recentBetis = recentBetisMatches(matches);
   const faq = [...TROY_SCHEDULE_FAQ];
   const now = Date.now();
   const spotlightActive = januarySpotlightActive(schedule.fixtures, now);
@@ -314,12 +323,22 @@ export default async function SchedulePage() {
         </p>
 
         <h2 className={styles.sectionTitle}>Recent Real Betis matches</h2>
-        <ul className={styles.recentList}>
-          <li><Link href="/matches/2026-12-09-real-betis-vs-como-601082">Real Betis 0–0 Como</Link> — Champions League, 9 December 2026</li>
-          <li><Link href="/matches/2026-11-04-borussia-dortmund-vs-real-betis-601070">Borussia Dortmund 2–1 Real Betis</Link> — Champions League, 4 November 2026</li>
-          <li><Link href="/matches/2026-11-21-sevilla-vs-real-betis-213649">Sevilla 1–1 Real Betis</Link> — La Liga, 21 November 2026</li>
-          <li><Link href="/matches/2026-12-15-zamora-cf-vs-real-betis-656645">Zamora CF 0–3 Real Betis</Link> — Copa del Rey, 15 December 2026</li>
-        </ul>
+        {recentBetis.length === 0 ? (
+          <p className={styles.empty}>No recent Real Betis matches with confirmed data are available yet.</p>
+        ) : (
+          <ul className={styles.recentList}>
+            {recentBetis.map((match) => (
+              <li key={match.id}>
+                <Link href={matchPagePath(match.slug)}>
+                  {match.home} {scoreLabel(match) || "vs"} {match.away}
+                </Link>
+                {" — "}
+                {match.competition || "Real Betis"}
+                {match.kickoff ? `, ${formatIrishDate(match.kickoff).replace(/^[A-Za-z]+, /, "")}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
 
         <h2 className={styles.sectionTitle}>More on Troy Parrott</h2>
         <p className={styles.proseNote}>

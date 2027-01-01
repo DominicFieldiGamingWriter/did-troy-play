@@ -5,6 +5,7 @@ import {
   ARCHIVE_BACKFILL_BUDGET_MS,
   ARCHIVE_BACKFILL_MIN_PASS_MS,
   ARCHIVE_BACKFILL_PASS_MARGIN_MS,
+  canStartArchiveBackfillFixture,
   canStartArchiveBackfillPass
 } from "../lib/match-archive-deadline.ts";
 import { deriveMatchOpponent, extractMatchRecord, withDerivedOpponent } from "../lib/match-record.ts";
@@ -152,10 +153,22 @@ test("full archive backfill checks the deadline before each pass and reuses look
   const archiveSource = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
   const routeSource = readFileSync(new URL("../app/api/match-archive-backfill/route.ts", import.meta.url), "utf8");
   assert.match(archiveSource, /canStartArchiveBackfillPass/);
+  assert.match(archiveSource, /canStartArchiveBackfillFixture/);
   assert.match(archiveSource, /fixturesBySource/);
   assert.match(archiveSource, /competitions/);
   assert.match(archiveSource, /ARCHIVE_BACKFILL_BATCH_SIZE/);
   assert.doesNotMatch(archiveSource, /Date\.now\(\) < deadlineMs/);
   assert.match(routeSource, /revalidateArchivePages/);
   assert.match(routeSource, /remaining: result.remaining/);
+});
+
+test("stops before the next fixture when the deadline no longer has margin", () => {
+  assert.equal(canStartArchiveBackfillFixture({
+    nowMs: 47_000,
+    deadlineMs: 50_000
+  }), true);
+  assert.equal(canStartArchiveBackfillFixture({
+    nowMs: 48_500,
+    deadlineMs: 50_000
+  }), false);
 });

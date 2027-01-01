@@ -41,6 +41,7 @@ import { getSupabaseReadOnly } from "./supabase";
 import { TROY_IDLE_REVALIDATE_SECONDS, withUncachedTroyMatchData } from "./troy-cache";
 import {
   ARCHIVE_BACKFILL_BATCH_SIZE,
+  canStartArchiveBackfillFixture,
   canStartArchiveBackfillPass
 } from "./match-archive-deadline";
 import {
@@ -356,7 +357,7 @@ async function createBackfillCache(snapshot?: any): Promise<BackfillCache> {
 
 export async function backfillSeasonMatchArchive(
   snapshot: any,
-  options: { batchSize?: number; existing?: MatchRecord[]; cache?: BackfillCache } = {}
+  options: { batchSize?: number; existing?: MatchRecord[]; cache?: BackfillCache; deadlineMs?: number } = {}
 ) {
   const batchSize = options.batchSize ?? BACKFILL_BATCH_SIZE;
   const cache = options.cache ?? await createBackfillCache(snapshot);
@@ -415,6 +416,15 @@ export async function backfillSeasonMatchArchive(
   let attempted = 0;
   for (const item of pending) {
     if (additions.length >= batchSize) break;
+    if (
+      options.deadlineMs &&
+      !canStartArchiveBackfillFixture({
+        nowMs: Date.now(),
+        deadlineMs: options.deadlineMs
+      })
+    ) {
+      break;
+    }
     attempted += 1;
     try {
       const record = await enrichFixture(item.fixture, playerId, item.source);
@@ -459,9 +469,10 @@ export async function backfillSeasonMatchArchive(
 async function runSeasonMatchArchiveBackfillPass(
   cache: BackfillCache,
   existing: MatchRecord[],
-  batchSize: number
+  batchSize: number,
+  deadlineMs?: number
 ) {
-  const result = await backfillSeasonMatchArchive(cache.snapshot, { batchSize, existing, cache });
+  const result = await backfillSeasonMatchArchive(cache.snapshot, { batchSize, existing, cache, deadlineMs });
   await saveArchivedMatches(result.matches);
   return result;
 }
@@ -470,7 +481,7 @@ export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_S
   return withUncachedTroyMatchData(async () => {
     const cache = await createBackfillCache();
     const existing = await readArchivedMatchesUncached();
-    return runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
+    return runSeasonMatchArchiveBackfillPass(cache, existing, batchSize, Date.now() + 50_000);
   });
 }
 
@@ -500,7 +511,7 @@ export async function runSeasonMatchArchiveBackfillUntil(deadlineMs: number, bat
     }
 
     const firstStarted = Date.now();
-    let result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
+    let result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize, deadlineMs);
     longestPassMs = Math.max(longestPassMs, Date.now() - firstStarted);
     processed += result.processed;
     skipped.push(...result.skipped);
@@ -515,7 +526,7 @@ export async function runSeasonMatchArchiveBackfillUntil(deadlineMs: number, bat
       })
     ) {
       const started = Date.now();
-      result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
+      result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize, deadlineMs);
       longestPassMs = Math.max(longestPassMs, Date.now() - started);
       processed += result.processed;
       skipped.push(...result.skipped);

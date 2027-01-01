@@ -90,7 +90,7 @@ test("footer links match the site routes and omit the current page", () => {
 });
 
 test("every page footer places navigation links below the copyright", () => {
-  const copyrightIndex = footerSource.indexOf("Copyright © 2026 Did Troy Play");
+  const copyrightIndex = footerSource.indexOf("Copyright © {year} Did Troy Play");
   const navIndex = footerSource.indexOf("<FooterNav />");
   assert.ok(copyrightIndex >= 0);
   assert.ok(navIndex > copyrightIndex);
@@ -117,6 +117,8 @@ test("footer Facebook icon and label link to the Troy page in a new tab", () => 
   assert.match(footerSource, /className=\{styles\.footerFacebookIcon\}/);
   assert.match(footerSource, /className=\{styles\.footerFacebookText\}/);
   assert.match(footerSource, /\{t\("followFacebook"\)\}/);
+  assert.match(footerSource, /new Date\(\)\.getFullYear\(\)/);
+  assert.doesNotMatch(footerSource, /Copyright © 2026 Did Troy Play/);
   assert.doesNotMatch(footerSource, /<span className=\{styles\.footerFacebookIcon\}/);
   assert.doesNotMatch(footerSource, /<span className=\{styles\.footerFacebookText\}/);
   assert.match(innerPageSource, /<SiteFooter \/>/);

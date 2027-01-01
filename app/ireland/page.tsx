@@ -328,13 +328,13 @@ export default async function IrelandPage() {
             </p>
           ) : null}
           <p>
-            The campaign began badly with <RecapLink href={ireland.recapLinks[0]?.href ?? null} label="Kosovo 1–0 Ireland" /> on 24 September 2026. Three days later, Troy opened the scoring in <RecapLink href={ireland.recapLinks[1]?.href ?? null} label="Israel 0–3 Ireland" />, which was played in Debrecen, Hungary. He then scored twice, including a penalty, to put Ireland 2–0 up at half-time in <RecapLink href={ireland.recapLinks[2]?.href ?? null} label="Ireland 2–2 Austria" /> on 1 October, before Austria fought back at the Aviva Stadium.
+            The campaign began badly when <RecapLink href={ireland.recapLinks[0]?.href ?? null} label={ireland.recapLinks[0]?.resultPhrase ?? "Ireland lost 1–0 to Kosovo"} /> on 24 September 2026. Three days later, Troy opened the scoring as <RecapLink href={ireland.recapLinks[1]?.href ?? null} label={ireland.recapLinks[1]?.resultPhrase ?? "Ireland won 3–0 away to Israel"} />, which was played in Debrecen, Hungary. He then scored twice, including a penalty, to put Ireland 2–0 up at half-time as <RecapLink href={ireland.recapLinks[2]?.href ?? null} label={ireland.recapLinks[2]?.resultPhrase ?? "Ireland drew 2–2 with Austria"} /> on 1 October, before Austria fought back at the Aviva Stadium.
           </p>
           <p>
-            Troy scored from the penalty spot again in <RecapLink href={ireland.recapLinks[3]?.href ?? null} label="Ireland 1–1 Israel" /> on 4 October, an Ireland home fixture played at a neutral venue in Serbia. Ireland then lost <RecapLink href={ireland.recapLinks[4]?.href ?? null} label="Austria 1–0 Ireland" /> on 14 November, a result that ended their hopes of winning the group. Troy played the full 90 minutes in both matches.
+            Troy scored from the penalty spot again as <RecapLink href={ireland.recapLinks[3]?.href ?? null} label={ireland.recapLinks[3]?.resultPhrase ?? "Ireland drew 1–1 with Israel"} /> on 4 October, an Ireland home fixture played at a neutral venue in Serbia. Ireland then <RecapLink href={ireland.recapLinks[4]?.href ?? null} label={(ireland.recapLinks[4]?.resultPhrase ?? "Ireland lost 1–0 to Austria").replace(/^Ireland /, "")} /> on 14 November, a result that ended their hopes of winning the group. Troy played the full 90 minutes in both matches.
           </p>
           <p>
-            In the final group game, <RecapLink href={ireland.recapLinks[5]?.href ?? null} label="Ireland 3–0 Kosovo" /> on 17 November 2026, Troy scored two penalties and Jack Moylan added a third goal. The win secured second place.
+            In the final group game, <RecapLink href={ireland.recapLinks[5]?.href ?? null} label={ireland.recapLinks[5]?.resultPhrase ?? "Ireland beat Kosovo 3–0"} /> on 17 November 2026, Troy scored two penalties and Jack Moylan added a third goal. The win secured second place.
           </p>
           <p>
             Second place also put Ireland in pot two for the <strong>Euro 2028 qualifying draw</strong>, held on 6 December 2026. Ireland were drawn in <strong>Group B</strong> with North Macedonia, Armenia and the runner-up of the Nations League quarter-final between Spain and France. Qualifying begins on 23 September 2027 away to Armenia.
