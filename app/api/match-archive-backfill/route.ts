@@ -43,6 +43,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
+  const buildSha = process.env.VERCEL_GIT_COMMIT_SHA ?? null;
+  if (new URL(request.url).searchParams.get("check_build") === "1") {
+    return NextResponse.json({
+      ok: true,
+      build_sha: buildSha
+    }, {
+      headers: { "Cache-Control": "no-store, max-age=0" }
+    });
+  }
+
   try {
     const full = new URL(request.url).searchParams.get("full") === "1";
     const result = await withUncachedTroyMatchData(() => full
@@ -57,7 +67,8 @@ export async function GET(request: Request) {
       pending_before_batch: result.pending,
       skipped: result.skipped,
       season_start: result.seasonStart,
-      sources: result.sourceCounts
+      sources: result.sourceCounts,
+      build_sha: buildSha
     }, {
       headers: { "Cache-Control": "no-store, max-age=0" }
     });

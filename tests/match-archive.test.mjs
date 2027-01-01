@@ -356,6 +356,24 @@ test("archive backfill workflow warns and stays green when the Actions secret is
   assert.match(workflow, /exit 0/);
 });
 
+test("archive backfill workflow waits for the pushed production SHA before backfilling", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/match-archive-backfill.yml", import.meta.url), "utf8");
+  const refreshRoute = readFileSync(new URL("../app/api/refresh/route.ts", import.meta.url), "utf8");
+  const backfillRoute = readFileSync(new URL("../app/api/match-archive-backfill/route.ts", import.meta.url), "utf8");
+  assert.match(workflow, /\/api\/refresh\?check_build=1/);
+  assert.match(workflow, /SECONDS \+ 600/);
+  assert.match(workflow, /delay=\$\(\(delay \* 2\)\)/);
+  assert.match(workflow, /Production never served the pushed SHA \$EXPECTED_SHA within 10 minutes/);
+  assert.match(workflow, /Backfill still reported older build \$backfill_sha/);
+  assert.match(workflow, /remaining" = "0"/);
+  assert.match(workflow, /exit 1/);
+  assert.doesNotMatch(workflow, /got HTTP/);
+  assert.match(refreshRoute, /check_build/);
+  assert.match(backfillRoute, /check_build/);
+  assert.match(backfillRoute, /build_sha: buildSha/);
+});
+
+
 test("serves a Republic of Ireland tricolour favicon", () => {
   const svg = readFileSync(new URL("../app/icon.svg", import.meta.url), "utf8");
   assert.match(svg, /#169B62/);
