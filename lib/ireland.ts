@@ -7,7 +7,14 @@ import {
   TROY_IRELAND_BASELINE_UPDATED_AT,
   type IrelandCareerTotals
 } from "./ireland-career";
-import { croatiaSpotlightActive, CROATIA_FIRST_LEG_ID, CROATIA_SECOND_LEG_ID, IRELAND_RECAP_MATCHES, irelandResultPhrase } from "./ireland-copy";
+import {
+  buildIrelandNationsLeagueRecap,
+  croatiaSpotlightActive,
+  CROATIA_FIRST_LEG_ID,
+  CROATIA_SECOND_LEG_ID,
+  IRELAND_RECAP_MATCHES,
+  type IrelandRecapSegment
+} from "./ireland-copy";
 import { irelandFaqItems, type IrelandFaqItem } from "./ireland-faq";
 import { latestTimestamp } from "./sitemap-dates";
 import { getTroyMatches, getTroySnapshot } from "./match-catalog";
@@ -49,7 +56,7 @@ export type IrelandPagePayload = {
   croatiaSpotlight: boolean;
   firstLeg: ScheduleFixtureView | IrelandMatchRow | null;
   secondLeg: ScheduleFixtureView | IrelandMatchRow | null;
-  recapLinks: Array<{ id: number; label: string; resultPhrase: string; href: string | null }>;
+  recapParagraphs: IrelandRecapSegment[][];
 };
 
 let lastSuccessfulIrelandPayload: IrelandPagePayload | null = null;
@@ -156,15 +163,14 @@ export async function loadTroyIrelandPage(): Promise<IrelandPagePayload> {
       croatiaSpotlight,
       firstLeg,
       secondLeg,
-      recapLinks: IRELAND_RECAP_MATCHES.map((item) => {
-        const match = irelandMatches.find((record) => record.id === item.id);
-        return {
-          id: item.id,
-          label: item.label,
-          resultPhrase: match ? irelandResultPhrase(match) : item.label,
-          href: match ? matchPagePath(match.slug) : null
-        };
-      })
+      recapParagraphs: buildIrelandNationsLeagueRecap(
+        IRELAND_RECAP_MATCHES.map((item) => {
+          const match = irelandMatches.find((record) => record.id === item.id);
+          return match
+            ? { ...match, href: matchPagePath(match.slug) }
+            : { id: item.id, href: null };
+        })
+      )
     };
     lastSuccessfulIrelandPayload = payload;
     return payload;
@@ -189,6 +195,6 @@ function unavailablePayload(): IrelandPagePayload {
     croatiaSpotlight: croatiaSpotlightActive({ secondLegFinished: false }),
     firstLeg: null,
     secondLeg: null,
-    recapLinks: IRELAND_RECAP_MATCHES.map((item) => ({ id: item.id, label: item.label, resultPhrase: item.label, href: null }))
+    recapParagraphs: buildIrelandNationsLeagueRecap()
   };
 }
