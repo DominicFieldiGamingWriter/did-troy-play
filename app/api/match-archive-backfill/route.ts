@@ -26,6 +26,18 @@ function authorized(request: Request) {
   return accepted.includes(token);
 }
 
+function revalidateArchivePages() {
+  revalidateTag("troy-match-archive", { expire: 0 });
+  revalidateTag("troy-player-page", { expire: 0 });
+  revalidateTag("troy-match-data", { expire: 0 });
+  revalidatePath("/");
+  revalidatePath("/matches");
+  revalidatePath("/stats");
+  revalidatePath("/ireland");
+  revalidatePath("/schedule");
+  revalidatePath("/sitemap.xml");
+}
+
 export async function GET(request: Request) {
   if (!authorized(request)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -36,15 +48,7 @@ export async function GET(request: Request) {
     const result = await withUncachedTroyMatchData(() => full
       ? runSeasonMatchArchiveBackfillUntil(Date.now() + 50_000)
       : runSeasonMatchArchiveBackfill());
-    revalidateTag("troy-match-archive", { expire: 0 });
-    revalidateTag("troy-player-page", { expire: 0 });
-    revalidateTag("troy-match-data", { expire: 0 });
-    revalidatePath("/");
-    revalidatePath("/matches");
-    revalidatePath("/stats");
-    revalidatePath("/ireland");
-    revalidatePath("/schedule");
-    revalidatePath("/sitemap.xml");
+    revalidateArchivePages();
     return NextResponse.json({
       ok: true,
       archived: result.matches.length,
@@ -59,6 +63,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("Troy match archive backfill failed:", error);
+    revalidateArchivePages();
     return NextResponse.json({
       ok: false,
       error: error instanceof Error ? error.message : "Backfill failed"

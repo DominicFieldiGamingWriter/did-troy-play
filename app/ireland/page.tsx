@@ -320,7 +320,7 @@ export default async function IrelandPage() {
         <h2 className={styles.sectionTitle}>Troy Parrott in the 2026/27 UEFA Nations League</h2>
         <div className={styles.prose}>
           <p>
-            Ireland finished <strong>second in UEFA Nations League League B, Group 3</strong>, behind group winners Austria and ahead of Kosovo and Israel. Under Heimir Hallgrímsson, Ireland won two, drew two and lost two of their six games, scoring nine goals. Eight points earned them a place in the promotion/relegation play-offs.
+            Ireland finished <strong>second in UEFA Nations League B, Group 3</strong>, behind group winners Austria and ahead of Kosovo and Israel. Under Heimir Hallgrímsson, Ireland won two, drew two and lost two of their six games, scoring nine goals. Eight points earned them a place in the promotion/relegation play-offs.
           </p>
           {ireland.nationsLeague ? (
             <p>

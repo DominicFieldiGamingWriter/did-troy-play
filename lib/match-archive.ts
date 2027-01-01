@@ -18,6 +18,7 @@ import {
   leagueIdOf,
   mergeMatchRecords,
   seasonStartIso,
+  withDerivedOpponent,
   type MatchRecord
 } from "./match-record";
 import {
@@ -25,6 +26,7 @@ import {
   classifyAppearance,
   formatAppearanceLabel,
   needsAppearanceRewrite,
+  needsOpponentRewrite,
   previousClubCandidates,
   isSeniorIrelandArchiveRecord,
   pruneSeasonArchive,
@@ -37,12 +39,34 @@ import { competitionTextFromFixture, isPublishableFixture, isPublishableMatch } 
 import { unstable_cache } from "next/cache";
 import { getSupabaseReadOnly } from "./supabase";
 import { TROY_IDLE_REVALIDATE_SECONDS, withUncachedTroyMatchData } from "./troy-cache";
+import {
+  ARCHIVE_BACKFILL_BATCH_SIZE,
+  canStartArchiveBackfillPass
+} from "./match-archive-deadline";
+import {
+  isTroyAzSuperCupFixture,
+  isTroyAzSuperCupMatch,
+  mergeTroyAzSuperCupFixture,
+  mergeTroyAzSuperCupRecord,
+  verifiedTroyAzSuperCupRecord
+} from "./manual-az-super-cup";
 
 const ARCHIVE_TABLE = "troy_match_archive";
 const ARCHIVE_LIMIT = 80;
 let lastSuccessfulArchivedMatches: MatchRecord[] | null = null;
 let lastSuccessfulArchiveUpdatedAt: Map<number, string> | null = null;
-const BACKFILL_BATCH_SIZE = 4;
+const BACKFILL_BATCH_SIZE = ARCHIVE_BACKFILL_BATCH_SIZE;
+
+type CompetitionCache = Map<number, string>;
+type FixtureCache = Map<string, any[]>;
+type BackfillCache = {
+  snapshot: any;
+  playerId: number;
+  sources: TeamSource[];
+  seasonStart: string;
+  fixturesBySource: FixtureCache;
+  competitions: CompetitionCache;
+};
 const TROY_PLAYER_ID = 5487;
 const TROY_CLUB_ID = 56;
 const TROY_CLUB_NAME = "Real Betis";
@@ -60,16 +84,20 @@ function missingRelation(error: any): boolean {
   return /troy_match_archive|schema cache|does not exist|Could not find the table/i.test(message);
 }
 
-async function resolveCompetition(fixture: any): Promise<string> {
+async function resolveCompetition(fixture: any, cache?: CompetitionCache): Promise<string> {
   const existing = competitionName(fixture) || competitionTextFromFixture(fixture);
   if (existing) return existing;
   const leagueId = leagueIdOf(fixture);
   if (!leagueId) return "";
+  if (cache?.has(leagueId)) return cache.get(leagueId) ?? "";
   try {
     const league = await getLeagueById(leagueId);
-    return String(league?.name ?? league?.title ?? "").trim();
+    const name = String(league?.name ?? league?.title ?? "").trim();
+    cache?.set(leagueId, name);
+    return name;
   } catch (error) {
     console.error("Competition lookup failed:", error);
+    cache?.set(leagueId, "");
     return "";
   }
 }
@@ -84,6 +112,7 @@ async function enrichFixture(fixture: any, playerId: number, source: TeamSource)
     getFixtureIncidents(eventId).then((value) => ({ status: "fulfilled" as const, value })).catch(() => ({ status: "rejected" as const, value: [] })),
     resolveCompetition(fixture)
   ]);
+
 
   const lineups = lineupsResult.status === "fulfilled" ? lineupsResult.value : null;
   const playerStats = statsResult.status === "fulfilled" ? statsResult.value : [];
@@ -177,10 +206,21 @@ async function resolvePreviousClubs(player: any, currentTeamId: number, currentT
   return [];
 }
 
-async function listSeasonFixtures(source: TeamSource, seasonStart: string) {
-  if (source.teamId > 0) return getSeasonFinishedFixtures(source.teamId, seasonStart);
-  if (source.teamName) return getSeasonFinishedFixturesByName(source.teamName, seasonStart);
-  return [];
+function sourceCacheKey(source: TeamSource): string {
+  return `${source.teamType}:${source.teamId}:${source.teamName}`;
+}
+
+async function listSeasonFixtures(source: TeamSource, seasonStart: string, cache?: FixtureCache) {
+  const key = sourceCacheKey(source);
+  if (cache?.has(key)) return cache.get(key) ?? [];
+  let fixtures: any[] = [];
+  if (source.teamId > 0) fixtures = await getSeasonFinishedFixtures(source.teamId, seasonStart);
+  else if (source.teamName) fixtures = await getSeasonFinishedFixturesByName(source.teamName, seasonStart);
+  if (source.teamType === "previous_club" || /alkmaar|\baz\b/i.test(source.teamName)) {
+    fixtures = mergeTroyAzSuperCupFixture(fixtures);
+  }
+  cache?.set(key, fixtures);
+  return fixtures;
 }
 
 async function collectSeasonSources(snapshot: any): Promise<{ playerId: number; sources: TeamSource[]; seasonStart: string }> {
@@ -210,9 +250,10 @@ async function loadArchivedMatches(): Promise<MatchRecord[]> {
       if (missingRelation(error)) return lastSuccessfulArchivedMatches ?? [];
       throw error;
     }
-    const records = (data ?? [])
+    const records = mergeTroyAzSuperCupRecord((data ?? [])
       .map((row: any) => row?.record)
-      .filter((record: any) => record?.id && record?.slug && record?.home && record?.away && record?.kickoff);
+      .filter((record: any) => record?.id && record?.slug && record?.home && record?.away && record?.kickoff)
+      .map((record: MatchRecord) => withDerivedOpponent(record)));
     lastSuccessfulArchivedMatches = records;
     return records;
   } catch (error) {
@@ -293,16 +334,38 @@ async function saveArchivedMatches(matches: MatchRecord[]) {
   if (error) throw error;
 }
 
+async function createBackfillCache(snapshot?: any): Promise<BackfillCache> {
+  const supabase = getSupabaseReadOnly();
+  let page = snapshot;
+  if (!page) {
+    const { data, error } = await supabase.from("troy_player_page").select("*").eq("id", 1).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("Troy player page row is missing.");
+    page = data;
+  }
+  const collected = await collectSeasonSources(page);
+  return {
+    snapshot: page,
+    playerId: collected.playerId,
+    sources: collected.sources,
+    seasonStart: collected.seasonStart,
+    fixturesBySource: new Map(),
+    competitions: new Map()
+  };
+}
+
 export async function backfillSeasonMatchArchive(
   snapshot: any,
-  options: { batchSize?: number; existing?: MatchRecord[] } = {}
+  options: { batchSize?: number; existing?: MatchRecord[]; cache?: BackfillCache } = {}
 ) {
   const batchSize = options.batchSize ?? BACKFILL_BATCH_SIZE;
-  const { playerId, sources, seasonStart } = await collectSeasonSources(snapshot);
+  const cache = options.cache ?? await createBackfillCache(snapshot);
+  const { playerId, sources, seasonStart } = cache;
   const seasonStartMs = Date.parse(seasonStart);
-  const existingById = new Map((options.existing ?? []).map((record) => [record.id, record]));
+  const existingRecords = mergeTroyAzSuperCupRecord((options.existing ?? []).map((record) => withDerivedOpponent(record)));
+  const existingById = new Map(existingRecords.map((record) => [record.id, record]));
   const archived = mergeMatchRecords([
-    ...(options.existing ?? []),
+    ...existingRecords,
     extractMatchRecord(
       snapshot?.last_fixture,
       snapshot?.last_fixture?.player_status ?? snapshot?.player_status?.latest_match,
@@ -310,15 +373,17 @@ export async function backfillSeasonMatchArchive(
       defaultPlayerName(playerId, snapshot?.player_name)
     ),
     ...(Array.isArray(snapshot?.player_status?.completed_matches) ? snapshot.player_status.completed_matches : [])
-  ]).filter((record) => isSeniorIrelandArchiveRecord(record) || Date.parse(record.kickoff) >= seasonStartMs);
+  ]).filter((record) => isSeniorIrelandArchiveRecord(record) || Date.parse(record.kickoff) >= seasonStartMs)
+    .map((record) => withDerivedOpponent(record));
 
   const pending: Array<{ fixture: any; source: TeamSource }> = [];
   const sourceCounts: Record<string, number> = {};
+  const patchedOpponents = existingRecords.filter((record, index) => record !== (options.existing ?? [])[index] && !needsOpponentRewrite(record));
 
   for (const source of sources) {
     let fixtures: any[] = [];
     try {
-      fixtures = await listSeasonFixtures(source, seasonStart);
+      fixtures = await listSeasonFixtures(source, seasonStart, cache.fixturesBySource);
     } catch (error) {
       console.error("Season fixture lookup failed:", source, error);
       continue;
@@ -328,7 +393,7 @@ export async function backfillSeasonMatchArchive(
       const id = Number(fixture?.id ?? fixture?.event_id);
       const kickoff = fixtureKickoff(fixture);
       if (!id || !isFinalFixture(fixture) || !kickoff || Date.parse(kickoff) < seasonStartMs) continue;
-      const competition = await resolveCompetition(fixture);
+      const competition = await resolveCompetition(fixture, cache.competitions);
       const tagged = {
         ...fixture,
         competition,
@@ -339,8 +404,8 @@ export async function backfillSeasonMatchArchive(
         tracked_team_type: source.teamType === "national" ? "national" : "club"
       };
       if (!isPublishableFixture(tagged)) continue;
-      const existing = existingById.get(id);
-      if (existing && !needsAppearanceRewrite(existing) && existing.competition) continue;
+      const existing = existingById.get(id) ?? existingRecords.find((record) => isTroyAzSuperCupFixture(tagged) && isTroyAzSuperCupMatch(record));
+      if (existing && !needsAppearanceRewrite(existing) && existing.competition && !needsOpponentRewrite(existing)) continue;
       pending.push({ fixture: tagged, source });
     }
   }
@@ -353,8 +418,11 @@ export async function backfillSeasonMatchArchive(
     attempted += 1;
     try {
       const record = await enrichFixture(item.fixture, playerId, item.source);
-      if (isIndexableMatch(record) && isPublishableMatch(record)) {
-        additions.push(compactMatchRecord(record));
+      const resolved = record ? withDerivedOpponent(record) : null;
+      if (isIndexableMatch(resolved) && isPublishableMatch(resolved)) {
+        additions.push(compactMatchRecord(resolved));
+      } else if (isTroyAzSuperCupFixture(item.fixture)) {
+        additions.push(verifiedTroyAzSuperCupRecord());
       } else {
         skipped.push(Number(item.fixture?.id ?? item.fixture?.event_id));
       }
@@ -367,10 +435,13 @@ export async function backfillSeasonMatchArchive(
   const rewrittenIds = new Set(additions.map((record) => record.id));
   const retained = archived.filter((record) => !rewrittenIds.has(record.id));
   const matches = retainSeasonArchiveRecords(
-    pruneSeasonArchive(mergeMatchRecords([...retained, ...additions]), sources).filter(isPublishableMatch),
+    pruneSeasonArchive(
+      mergeMatchRecords([...mergeTroyAzSuperCupRecord(retained), ...additions]),
+      sources
+    ).filter(isPublishableMatch),
     seasonStartMs,
     ARCHIVE_LIMIT
-  );
+  ).map((record) => withDerivedOpponent(record));
 
   return {
     matches,
@@ -380,33 +451,76 @@ export async function backfillSeasonMatchArchive(
     skipped,
     seasonStart,
     sourceCounts,
-    sources
+    sources,
+    patchedOpponents: patchedOpponents.length
   };
+}
+
+async function runSeasonMatchArchiveBackfillPass(
+  cache: BackfillCache,
+  existing: MatchRecord[],
+  batchSize: number
+) {
+  const result = await backfillSeasonMatchArchive(cache.snapshot, { batchSize, existing, cache });
+  await saveArchivedMatches(result.matches);
+  return result;
 }
 
 export async function runSeasonMatchArchiveBackfill(batchSize = BACKFILL_BATCH_SIZE) {
   return withUncachedTroyMatchData(async () => {
-    const supabase = getSupabaseReadOnly();
-    const { data, error } = await supabase.from("troy_player_page").select("*").eq("id", 1).maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error("Troy player page row is missing.");
-
+    const cache = await createBackfillCache();
     const existing = await readArchivedMatchesUncached();
-    const result = await backfillSeasonMatchArchive(data, { batchSize, existing });
-    await saveArchivedMatches(result.matches);
-    return result;
+    return runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
   });
 }
 
 export async function runSeasonMatchArchiveBackfillUntil(deadlineMs: number, batchSize = BACKFILL_BATCH_SIZE) {
-  let result = await runSeasonMatchArchiveBackfill(batchSize);
-  let processed = result.processed;
-  const skipped = [...result.skipped];
-  while (result.remaining > 0 && Date.now() < deadlineMs) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    result = await runSeasonMatchArchiveBackfill(batchSize);
+  return withUncachedTroyMatchData(async () => {
+    const cache = await createBackfillCache();
+    let existing = await readArchivedMatchesUncached();
+    let longestPassMs = 0;
+    let processed = 0;
+    const skipped: number[] = [];
+    if (!canStartArchiveBackfillPass({
+      nowMs: Date.now(),
+      deadlineMs,
+      longestPassMs
+    })) {
+      const existingMatches = mergeTroyAzSuperCupRecord(existing.map((record) => withDerivedOpponent(record)));
+      return {
+        matches: existingMatches,
+        processed: 0,
+        remaining: 1,
+        pending: 1,
+        skipped,
+        seasonStart: cache.seasonStart,
+        sourceCounts: {},
+        sources: cache.sources
+      };
+    }
+
+    const firstStarted = Date.now();
+    let result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
+    longestPassMs = Math.max(longestPassMs, Date.now() - firstStarted);
     processed += result.processed;
     skipped.push(...result.skipped);
-  }
-  return { ...result, processed, skipped };
+    existing = result.matches;
+
+    while (
+      result.remaining > 0 &&
+      canStartArchiveBackfillPass({
+        nowMs: Date.now(),
+        deadlineMs,
+        longestPassMs
+      })
+    ) {
+      const started = Date.now();
+      result = await runSeasonMatchArchiveBackfillPass(cache, existing, batchSize);
+      longestPassMs = Math.max(longestPassMs, Date.now() - started);
+      processed += result.processed;
+      skipped.push(...result.skipped);
+      existing = result.matches;
+    }
+    return { ...result, processed, skipped };
+  });
 }

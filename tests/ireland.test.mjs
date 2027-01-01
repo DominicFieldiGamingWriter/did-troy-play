@@ -208,6 +208,8 @@ test("Ireland hub metadata, links, titles and betting guardrails stay intact", (
   assert.match(irelandPage, /title: \{ absolute: TITLE \}/);
   assert.match(irelandPage, /Troy Parrott Ireland: Caps & Goals \| Did Troy Play\?/);
   assert.match(irelandPage, /Troy Parrott: Republic of Ireland career, stats & next fixtures/);
+  assert.match(irelandPage, /second in UEFA Nations League B, Group 3/);
+  assert.doesNotMatch(irelandPage, /Nations League League B/);
   assert.match(irelandPage, /https:\/\/didtroyplay.com\/ireland/);
   assert.match(irelandPage, /troyFaqJsonLd\(faq\)/);
   assert.match(irelandPage, /troyBreadcrumbJsonLd/);

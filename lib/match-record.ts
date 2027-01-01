@@ -1,5 +1,10 @@
 import { countPlayerAssists, defaultPlayerName } from "./assist-match.ts";
 
+function isIrelandSeniorTeam(name: string): boolean {
+  const normalised = name.trim().toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  return normalised === "ireland" || normalised === "republic of ireland" || normalised === "ireland republic";
+}
+
 export type MatchRecord = {
   id: number;
   slug: string;
@@ -247,12 +252,12 @@ export function extractMatchRecord(
   const trackedTeam =
     String(fixture?.tracked_team_name ?? fixture?.tracked_team?.name ?? "").trim() ||
     (fixture?.tracked_team_type === "national" ? "" : "");
-  const opponent =
-    trackedTeam && trackedTeam === home
-      ? away
-      : trackedTeam && trackedTeam === away
-        ? home
-        : "";
+  const opponent = deriveMatchOpponent({
+    home,
+    away,
+    trackedTeam,
+    trackedTeamType: String(fixture?.tracked_team_type ?? "").trim()
+  });
 
   const goals = played ? incidentGoals : 0;
   const assists = played ? incidentAssists : 0;
@@ -285,6 +290,49 @@ export function extractMatchRecord(
   };
   record.slug = matchSlug(record);
   return record;
+}
+
+function namesReferToSameTeam(left: string, right: string): boolean {
+  const a = left.trim();
+  const b = right.trim();
+  if (!a || !b) return false;
+  if (a.toLowerCase() === b.toLowerCase()) return true;
+  return isIrelandSeniorTeam(a) && isIrelandSeniorTeam(b);
+}
+
+export function deriveMatchOpponent(input: {
+  home: string;
+  away: string;
+  trackedTeam?: string;
+  opponent?: string;
+  trackedTeamType?: string;
+}): string {
+  const existing = String(input.opponent ?? "").trim();
+  if (existing) return existing;
+  const home = String(input.home ?? "").trim();
+  const away = String(input.away ?? "").trim();
+  const trackedTeam = String(input.trackedTeam ?? "").trim();
+  if (namesReferToSameTeam(trackedTeam, home)) return away;
+  if (namesReferToSameTeam(trackedTeam, away)) return home;
+  const national = String(input.trackedTeamType ?? "").trim().toLowerCase() === "national" ||
+    isIrelandSeniorTeam(trackedTeam) ||
+    isIrelandSeniorTeam(home) ||
+    isIrelandSeniorTeam(away);
+  if (!national) return "";
+  if (isIrelandSeniorTeam(home) && away) return away;
+  if (isIrelandSeniorTeam(away) && home) return home;
+  if (trackedTeam && home && !namesReferToSameTeam(trackedTeam, home) && namesReferToSameTeam(trackedTeam, away)) {
+    return home;
+  }
+  if (trackedTeam && away && !namesReferToSameTeam(trackedTeam, away) && namesReferToSameTeam(trackedTeam, home)) {
+    return away;
+  }
+  return "";
+}
+
+export function withDerivedOpponent(record: MatchRecord): MatchRecord {
+  const opponent = deriveMatchOpponent(record);
+  return opponent === record.opponent ? record : { ...record, opponent };
 }
 
 export function compactMatchRecord(record: MatchRecord): MatchRecord {
