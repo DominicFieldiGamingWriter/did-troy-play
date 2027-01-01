@@ -15,3 +15,12 @@ export function canStartArchiveBackfillPass(options: {
   const estimatedPassMs = Math.max(0, options.longestPassMs, minPassMs);
   return options.nowMs + estimatedPassMs + marginMs <= options.deadlineMs;
 }
+
+export function canStartArchiveBackfillFixture(options: {
+  nowMs: number;
+  deadlineMs: number;
+  marginMs?: number;
+}): boolean {
+  const marginMs = options.marginMs ?? ARCHIVE_BACKFILL_PASS_MARGIN_MS;
+  return options.nowMs + marginMs <= options.deadlineMs;
+}

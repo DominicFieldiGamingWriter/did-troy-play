@@ -5,6 +5,7 @@ import {
   computeIrelandCareerTotals,
   nationsLeagueGroupTotals
 } from "../lib/ireland-career.ts";
+import { irelandResultPhrase } from "../lib/ireland-copy.ts";
 import { retainSeasonArchiveRecords, isSeniorIrelandArchiveRecord } from "../lib/match-archive-logic.ts";
 import { applyTroyFixtureOverride } from "../lib/fixture-overrides.ts";
 import { formatIrishKickoff } from "../lib/irish-time.ts";
@@ -204,12 +205,53 @@ test("Ireland FAQ next-fixture copy matches the Croatia first leg", () => {
   assert.equal(items[0].answer.includes("43 senior caps and 17 senior goals"), true);
 });
 
+test("Ireland result phrases cover wins, losses and draws at home and away", () => {
+  assert.equal(irelandResultPhrase({
+    home: "Ireland",
+    away: "Kosovo",
+    homeScore: 3,
+    awayScore: 0
+  }), "Ireland beat Kosovo 3–0");
+  assert.equal(irelandResultPhrase({
+    home: "Israel",
+    away: "Ireland",
+    homeScore: 0,
+    awayScore: 3
+  }), "Ireland won 3–0 away to Israel");
+  assert.equal(irelandResultPhrase({
+    home: "Austria",
+    away: "Ireland",
+    homeScore: 1,
+    awayScore: 0
+  }), "Ireland lost 1–0 to Austria");
+  assert.equal(irelandResultPhrase({
+    home: "Ireland",
+    away: "Austria",
+    homeScore: 0,
+    awayScore: 1
+  }), "Ireland lost 1–0 to Austria");
+  assert.equal(irelandResultPhrase({
+    home: "Ireland",
+    away: "Austria",
+    homeScore: 2,
+    awayScore: 2
+  }), "Ireland drew 2–2 with Austria");
+  assert.equal(irelandResultPhrase({
+    home: "Israel",
+    away: "Ireland",
+    homeScore: 1,
+    awayScore: 1
+  }), "Ireland drew 1–1 with Israel");
+});
+
 test("Ireland hub metadata, links, titles and betting guardrails stay intact", () => {
   assert.match(irelandPage, /title: \{ absolute: TITLE \}/);
   assert.match(irelandPage, /Troy Parrott Ireland: Caps & Goals \| Did Troy Play\?/);
   assert.match(irelandPage, /Troy Parrott: Republic of Ireland career, stats & next fixtures/);
   assert.match(irelandPage, /second in UEFA Nations League B, Group 3/);
   assert.doesNotMatch(irelandPage, /Nations League League B/);
+  assert.doesNotMatch(irelandPage, /lost Austria 1–0 Ireland/);
+  assert.match(irelandPage, /Ireland then/);
   assert.match(irelandPage, /https:\/\/didtroyplay.com\/ireland/);
   assert.match(irelandPage, /troyFaqJsonLd\(faq\)/);
   assert.match(irelandPage, /troyBreadcrumbJsonLd/);

@@ -7,7 +7,7 @@ import {
   TROY_IRELAND_BASELINE_UPDATED_AT,
   type IrelandCareerTotals
 } from "./ireland-career";
-import { croatiaSpotlightActive, CROATIA_FIRST_LEG_ID, CROATIA_SECOND_LEG_ID, IRELAND_RECAP_MATCHES } from "./ireland-copy";
+import { croatiaSpotlightActive, CROATIA_FIRST_LEG_ID, CROATIA_SECOND_LEG_ID, IRELAND_RECAP_MATCHES, irelandResultPhrase } from "./ireland-copy";
 import { irelandFaqItems, type IrelandFaqItem } from "./ireland-faq";
 import { latestTimestamp } from "./sitemap-dates";
 import { getTroyMatches, getTroySnapshot } from "./match-catalog";
@@ -49,7 +49,7 @@ export type IrelandPagePayload = {
   croatiaSpotlight: boolean;
   firstLeg: ScheduleFixtureView | IrelandMatchRow | null;
   secondLeg: ScheduleFixtureView | IrelandMatchRow | null;
-  recapLinks: Array<{ id: number; label: string; href: string | null }>;
+  recapLinks: Array<{ id: number; label: string; resultPhrase: string; href: string | null }>;
 };
 
 let lastSuccessfulIrelandPayload: IrelandPagePayload | null = null;
@@ -158,7 +158,12 @@ export async function loadTroyIrelandPage(): Promise<IrelandPagePayload> {
       secondLeg,
       recapLinks: IRELAND_RECAP_MATCHES.map((item) => {
         const match = irelandMatches.find((record) => record.id === item.id);
-        return { id: item.id, label: item.label, href: match ? matchPagePath(match.slug) : null };
+        return {
+          id: item.id,
+          label: item.label,
+          resultPhrase: match ? irelandResultPhrase(match) : item.label,
+          href: match ? matchPagePath(match.slug) : null
+        };
       })
     };
     lastSuccessfulIrelandPayload = payload;
@@ -184,6 +189,6 @@ function unavailablePayload(): IrelandPagePayload {
     croatiaSpotlight: croatiaSpotlightActive({ secondLegFinished: false }),
     firstLeg: null,
     secondLeg: null,
-    recapLinks: IRELAND_RECAP_MATCHES.map((item) => ({ id: item.id, label: item.label, href: null }))
+    recapLinks: IRELAND_RECAP_MATCHES.map((item) => ({ id: item.id, label: item.label, resultPhrase: item.label, href: null }))
   };
 }

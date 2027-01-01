@@ -9,6 +9,7 @@ import {
 import { formatIrishKickoff, irishTimeZoneAbbrev } from "../lib/irish-time.ts";
 import { isFinalFixture } from "../lib/fixture-lifecycle.ts";
 import { isPublishableFixture } from "../lib/match-eligibility.ts";
+import { recentBetisMatches } from "../lib/recent-betis-matches.ts";
 
 function keepScheduleFixture(fixture) {
   if (!fixture || !isPublishableFixture(fixture)) return false;
@@ -103,6 +104,98 @@ test("schedule lifecycle keeps live and postponed fixtures and drops finals", ()
     { id: 11, postponed: false, live: false, awaitingResult: false, kickoff: "2027-01-07T18:00:00Z" }
   ]);
   assert.equal(hero?.id, 11);
+});
+
+test("recent Betis matches come from published data, newest first, without friendlies", () => {
+  const recent = recentBetisMatches([
+    {
+      id: 1,
+      slug: "older",
+      kickoff: "2026-12-09T17:45:00Z",
+      home: "Real Betis",
+      away: "Como",
+      homeScore: 0,
+      awayScore: 0,
+      competition: "Champions League",
+      trackedTeam: "Real Betis",
+      opponent: "Como",
+      played: true,
+      started: true,
+      minutes: 61,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      appearanceSummary: "Started · 61 mins",
+      statusType: "started"
+    },
+    {
+      id: 2,
+      slug: "friendly",
+      kickoff: "2026-07-18T13:30:00Z",
+      home: "Sportfreunde Lotte",
+      away: "Real Betis",
+      homeScore: 1,
+      awayScore: 0,
+      competition: "Club Friendlies",
+      trackedTeam: "Real Betis",
+      opponent: "Sportfreunde Lotte",
+      played: true,
+      started: true,
+      minutes: 45,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      appearanceSummary: "Started · 45 mins",
+      statusType: "started"
+    },
+    {
+      id: 3,
+      slug: "latest",
+      kickoff: "2026-12-21T20:00:00Z",
+      home: "Athletic Club",
+      away: "Real Betis",
+      homeScore: 2,
+      awayScore: 1,
+      competition: "La Liga",
+      trackedTeam: "Real Betis",
+      opponent: "Athletic Club",
+      played: true,
+      started: false,
+      minutes: 18,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      appearanceSummary: "Came off the bench · 18 mins",
+      statusType: "substitute"
+    },
+    {
+      id: 4,
+      slug: "ireland",
+      kickoff: "2026-11-17T19:45:00Z",
+      home: "Ireland",
+      away: "Kosovo",
+      homeScore: 3,
+      awayScore: 0,
+      competition: "UEFA Nations League",
+      trackedTeam: "Republic of Ireland",
+      opponent: "Kosovo",
+      played: true,
+      started: true,
+      minutes: 90,
+      goals: 2,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      appearanceSummary: "Started · 90 mins, 2 goals",
+      statusType: "started"
+    }
+  ]);
+  assert.deepEqual(recent.map((match) => match.id), [3, 1]);
+  assert.match(schedulePage, /recentBetisMatches/);
+  assert.doesNotMatch(schedulePage, /2026-12-09-real-betis-vs-como-601082/);
 });
 
 test("schedule FAQ, nav, titles and affiliate guardrails stay intact", () => {

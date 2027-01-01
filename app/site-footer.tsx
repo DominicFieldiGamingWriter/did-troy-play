@@ -6,6 +6,7 @@ const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597990121229";
 
 export default function SiteFooter() {
   const t = (key: string) => getTroyTranslation("en-uk", key);
+  const year = new Date().getFullYear();
 
   return (
     <footer className={`${styles.panel} ${styles.footer}`}>
@@ -38,7 +39,7 @@ export default function SiteFooter() {
               <strong>{t("responsibleBetting")}</strong>
             </p>
             <p className={styles.footerCopyright}>
-              <strong>Copyright © 2026 Did Troy Play. {t("copyright")}</strong>
+              <strong>Copyright © {year} Did Troy Play. {t("copyright")}</strong>
             </p>
             <FooterNav />
           </div>
