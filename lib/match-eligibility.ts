@@ -17,6 +17,8 @@ function isTroyClubWindowMatch(trackedTeam: string, kickoff: string): boolean {
 
 const CLUB_FRIENDLY_PATTERN =
   /(?:club\s+)?friendl(?:y|ies)|pre[-\s]?season|exhibition|friendly\s+match/i;
+const COMPETITIVE_CLUB_CUP_PATTERN =
+  /johan\s+cruij?ff|cruij?ff\s+schaal|cruyff\s+shield|super\s*cup|knvb\s+cup|dutch\s+super\s+cup/i;
 const INTERNATIONAL_COMPETITION_PATTERN =
   /international|nations\s+league|world\s+cup|european\s+championship|\beuro\s*20\d{2}\b|copa\s+am[eé]rica|africa\s+cup|asian\s+cup|concacaf|\bfifa\b|uefa\s+euro/i;
 const PRESEASON_END_MS = Date.parse("2026-08-20T00:00:00.000Z");
@@ -113,6 +115,7 @@ export function isExcludedClubFriendly(input: {
 }): boolean {
   if (isSeniorInternationalMatch(input)) return false;
   const competition = text(input.competition) || (input.fixture ? competitionTextFromFixture(input.fixture) : "");
+  if (COMPETITIVE_CLUB_CUP_PATTERN.test(competition)) return false;
   if (CLUB_FRIENDLY_PATTERN.test(competition)) return true;
   if (input.fixture && fixtureLooksFriendly(input.fixture)) return true;
 

@@ -428,3 +428,8 @@ export function needsAppearanceRewrite(record: MatchRecord | null | undefined): 
   if (!record) return true;
   return Number(record.appearanceVersion ?? 0) < APPEARANCE_VERSION;
 }
+
+export function needsOpponentRewrite(record: MatchRecord | null | undefined): boolean {
+  if (!record) return true;
+  return !String(record.opponent ?? "").trim();
+}

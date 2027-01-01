@@ -6,8 +6,10 @@ import {
   recordsFromSnapshot,
   seasonRecords,
   summariseSeason,
+  withDerivedOpponent,
   type MatchRecord
 } from "./match-record";
+import { mergeTroyAzSuperCupRecord } from "./manual-az-super-cup";
 import { getCachedTroyPlayerPage } from "./troy-player-page";
 
 export async function getTroySnapshot(): Promise<any | null> {
@@ -24,10 +26,10 @@ async function readTroyMatchRecords(): Promise<MatchRecord[]> {
     getTroySnapshot(),
     readArchivedMatches()
   ]);
-  return mergeMatchRecords([
+  return mergeTroyAzSuperCupRecord(mergeMatchRecords([
     ...(snapshot ? recordsFromSnapshot(snapshot) : []),
     ...archived
-  ]);
+  ]).map((record) => withDerivedOpponent(record)));
 }
 
 export async function getTroyMatches(): Promise<MatchRecord[]> {
