@@ -13,7 +13,7 @@
 }
 .navSep {
   margin: 0 8px;
-  color: #7084a1;
+  color: #52647b;
   font-size: 13px;
   font-weight: 800;
 }
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 14px;
-  color: #7084a1;
+  color: #52647b;
   font-size: 12px;
   font-weight: 700;
 }
@@ -161,7 +161,7 @@
 }
 .cardLink:hover { border-color: #8ca4c0; }
 .meta {
-  color: #8491a3;
+  color: #52647b;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
@@ -196,7 +196,7 @@
   letter-spacing: 0;
 }
 .stat span {
-  color: #8190a5;
+  color: #52647b;
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 1px;
@@ -224,10 +224,10 @@
   gap: 7px;
   margin: 18px 0;
 }
-.empty { color: #7084a1; font-size: 13px; line-height: 1.5; }
+.empty { color: #52647b; font-size: 13px; line-height: 1.5; }
 .backLink {
   margin: 18px 0;
-  color: #7084a1;
+  color: #52647b;
   font-size: 12px;
   font-weight: 700;
 }
@@ -270,7 +270,7 @@
 }
 .heroLabel {
   margin: 0 0 6px;
-  color: #169b62;
+  color: #087a4b;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -321,7 +321,7 @@
   text-align: left;
   vertical-align: top;
 }
-.scheduleTable th { color: #7084a1; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; }
+.scheduleTable th { color: #52647b; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; }
 .recentList { margin: 0 0 12px; padding-left: 18px; color: #45556b; font-size: 13px; line-height: 1.7; }
 @media (max-width: 760px) {
   .pageTitle,
@@ -349,7 +349,7 @@
   }
   .scheduleTable td::before {
     content: attr(data-label);
-    color: #7084a1;
+    color: #52647b;
     font-size: 11px;
     font-weight: 800;
   }
