@@ -5,7 +5,11 @@ import {
   computeIrelandCareerTotals,
   nationsLeagueGroupTotals
 } from "../lib/ireland-career.ts";
-import { irelandResultPhrase } from "../lib/ireland-copy.ts";
+import {
+  buildIrelandNationsLeagueRecap,
+  irelandRecapPlainText,
+  irelandResultPhrase
+} from "../lib/ireland-copy.ts";
 import { retainSeasonArchiveRecords, isSeniorIrelandArchiveRecord } from "../lib/match-archive-logic.ts";
 import { applyTroyFixtureOverride } from "../lib/fixture-overrides.ts";
 import { formatIrishKickoff } from "../lib/irish-time.ts";
@@ -14,6 +18,7 @@ import { irelandFaqItems, nextIrelandFixtureFaq } from "../lib/ireland-faq.ts";
 import { FOOTER_LINKS } from "../lib/footer-nav.ts";
 
 const irelandPage = readFileSync(new URL("../app/ireland/page.tsx", import.meta.url), "utf8");
+const irelandCopy = readFileSync(new URL("../lib/ireland-copy.ts", import.meta.url), "utf8");
 const schedulePage = readFileSync(new URL("../app/schedule/page.tsx", import.meta.url), "utf8");
 const matchesPage = readFileSync(new URL("../app/matches/page.tsx", import.meta.url), "utf8");
 const statsPage = readFileSync(new URL("../app/stats/page.tsx", import.meta.url), "utf8");
@@ -205,6 +210,49 @@ test("Ireland FAQ next-fixture copy matches the Croatia first leg", () => {
   assert.equal(items[0].answer.includes("43 senior caps and 17 senior goals"), true);
 });
 
+test("Ireland Nations League recap reads as complete sentences from match data", () => {
+  const recapMatches = [
+    { id: 212588, kickoff: "2026-09-24T18:45:00Z", home: "Kosovo", away: "Ireland", homeScore: 1, awayScore: 0, goals: 0, href: "/matches/kosovo" },
+    { id: 212616, kickoff: "2026-09-27T18:45:00Z", home: "Israel", away: "Ireland", homeScore: 0, awayScore: 3, goals: 1, href: "/matches/israel-away" },
+    { id: 212640, kickoff: "2026-10-01T18:45:00Z", home: "Ireland", away: "Austria", homeScore: 2, awayScore: 2, goals: 2, href: "/matches/austria-home" },
+    { id: 212668, kickoff: "2026-10-04T18:45:00Z", home: "Ireland", away: "Israel", homeScore: 1, awayScore: 1, goals: 1, href: "/matches/israel-home" },
+    { id: 212708, kickoff: "2026-11-14T19:45:00Z", home: "Austria", away: "Ireland", homeScore: 1, awayScore: 0, goals: 0, href: "/matches/austria-away" },
+    { id: 212733, kickoff: "2026-11-17T19:45:00Z", home: "Ireland", away: "Kosovo", homeScore: 3, awayScore: 0, goals: 2, href: "/matches/kosovo-home" }
+  ];
+  const paragraphs = irelandRecapPlainText(buildIrelandNationsLeagueRecap(recapMatches));
+  const recap = paragraphs.join(" ");
+
+  assert.equal(
+    paragraphs[0],
+    "The campaign began badly when Ireland lost 1–0 to Kosovo on 24 September 2026. Three days later, Troy opened the scoring as Ireland won 3–0 away to Israel in Debrecen, Hungary. He then scored twice, including a penalty, to put Ireland 2–0 up at half-time against Austria on 1 October, before Austria fought back for a 2–2 draw at the Aviva Stadium."
+  );
+  assert.equal(
+    paragraphs[1],
+    "Troy scored from the penalty spot again on 4 October, when Ireland drew 1–1 with Israel in a home fixture played at a neutral venue in Serbia. Ireland then lost 1–0 to Austria on 14 November, a result that ended their hopes of winning the group. Troy played the full 90 minutes in both matches."
+  );
+  assert.equal(
+    paragraphs[2],
+    "In the final group game on 17 November 2026, Ireland beat Kosovo 3–0, and Troy scored two penalties. Jack Moylan added a third goal. The win secured second place."
+  );
+  assert.doesNotMatch(recap, /which was played in/);
+  assert.doesNotMatch(recap, /as Ireland drew 2–2/);
+  assert.doesNotMatch(recap, /—/);
+  assert.match(recap, /3–0/);
+  assert.match(recap, /2–2/);
+  assert.match(recap, /1–1/);
+  assert.match(recap, /1–0/);
+
+  const linked = buildIrelandNationsLeagueRecap(recapMatches).flat().filter((segment) => segment.href);
+  assert.deepEqual(linked.map((segment) => segment.text), [
+    "Ireland lost 1–0 to Kosovo",
+    "Ireland won 3–0 away to Israel",
+    "2–2 draw",
+    "Ireland drew 1–1 with Israel",
+    "lost 1–0 to Austria",
+    "Ireland beat Kosovo 3–0"
+  ]);
+});
+
 test("Ireland result phrases cover wins, losses and draws at home and away", () => {
   assert.equal(irelandResultPhrase({
     home: "Ireland",
@@ -251,7 +299,13 @@ test("Ireland hub metadata, links, titles and betting guardrails stay intact", (
   assert.match(irelandPage, /second in UEFA Nations League B, Group 3/);
   assert.doesNotMatch(irelandPage, /Nations League League B/);
   assert.doesNotMatch(irelandPage, /lost Austria 1–0 Ireland/);
-  assert.match(irelandPage, /Ireland then/);
+  assert.doesNotMatch(irelandPage, /which was played in/);
+  assert.doesNotMatch(irelandPage, /as Ireland drew 2–2/);
+  assert.doesNotMatch(irelandPage, /3–0 on 17 November 2026, Troy/);
+  assert.match(irelandPage, /ireland\.recapParagraphs/);
+  assert.match(irelandCopy, /Ireland then/);
+  assert.doesNotMatch(irelandCopy, /which was played in/);
+  assert.doesNotMatch(irelandCopy, /—/);
   assert.match(irelandPage, /https:\/\/didtroyplay.com\/ireland/);
   assert.match(irelandPage, /troyFaqJsonLd\(faq\)/);
   assert.match(irelandPage, /troyBreadcrumbJsonLd/);
