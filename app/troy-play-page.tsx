@@ -117,7 +117,7 @@ function OddsButton({ label, price }: { label: string; price: string }) {
 }
 
 
-import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
+import { isLiveFixture, isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
 
 export async function getTroyShareMetadata(): Promise<{
   title: string;
@@ -491,51 +491,14 @@ function isFreshLiveFixture(
   const now =
     Date.now();
 
-  const status =
-    String(
-      fixture?.status ??
-        fixture?.time?.status ??
-        ""
-    )
-      .trim()
-      .toLowerCase()
-      .replace(
-        /[^a-z0-9]+/g,
-        ""
-      );
-
-  const liveStatuses = new Set([
-    "live",
-    "inprogress",
-    "inplay",
-    "1sthalf",
-    "halftime",
-    "2ndhalf",
-    "extratime",
-    "penaltyshootout",
-    "overtime"
-  ]);
-
-  if (
-    !liveStatuses.has(
-      status
-    )
-  ) {
+  if (!isLiveFixture(fixture, now)) {
     return false;
   }
-
-  const maxAgeMs =
-    6 * 60 * 60 * 1000;
 
   const maxFutureMs =
     2 * 60 * 60 * 1000;
 
-  return (
-    timestamp >=
-      now - maxAgeMs &&
-    timestamp <=
-      now + maxFutureMs
-  );
+  return timestamp <= now + maxFutureMs;
 }
 
 function sortUpcomingFixtures(

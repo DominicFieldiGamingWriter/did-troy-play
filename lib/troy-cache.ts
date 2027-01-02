@@ -11,7 +11,6 @@ export const TROY_IDLE_REVALIDATE_SECONDS = 90;
 /** Live / kick-off window TTL so scores and the Next Match box stay fresh. */
 export const TROY_LIVE_REVALIDATE_SECONDS = 20;
 
-const LIVE_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 const LIVE_LOOKAHEAD_MS = 2 * 60 * 60 * 1000;
 /** Matches the homepage SelectionStatusCard window: 65 minutes before kick-off to 120 minutes after. */
 const KICKOFF_WINDOW_BEFORE_MINUTES = 65;
@@ -34,10 +33,10 @@ function fixtureTimestamp(fixture: any): number {
 }
 
 export function isFreshTroyLiveFixture(fixture: any, now = Date.now()): boolean {
-  if (!fixture || !isLiveFixture(fixture)) return false;
+  if (!fixture || !isLiveFixture(fixture, now)) return false;
   const timestamp = fixtureTimestamp(fixture);
   if (!timestamp) return false;
-  return timestamp >= now - LIVE_LOOKBACK_MS && timestamp <= now + LIVE_LOOKAHEAD_MS;
+  return timestamp <= now + LIVE_LOOKAHEAD_MS;
 }
 
 function isInHomepageKickoffWindow(fixture: any, now = Date.now()): boolean {

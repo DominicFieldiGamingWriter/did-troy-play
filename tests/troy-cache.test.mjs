@@ -35,6 +35,8 @@ test("idle and live cache windows stay inside the approved TTL ranges", () => {
   assert.match(cacheSource, /troySnapshotNeedsFreshData/);
   assert.match(cacheSource, /KICKOFF_WINDOW_BEFORE_MINUTES = 65/);
   assert.match(cacheSource, /KICKOFF_WINDOW_AFTER_MINUTES = 120/);
+  assert.match(cacheSource, /isLiveFixture\(fixture, now\)/);
+  assert.match(readFileSync(new URL("../app/troy-play-page.tsx", import.meta.url), "utf8"), /isLiveFixture\(fixture, now\)/);
   assert.match(playerPageSource, /TROY_LIVE_REVALIDATE_SECONDS/);
   assert.match(playerPageSource, /troySnapshotNeedsFreshData/);
 });
@@ -55,9 +57,9 @@ test("existing live and kick-off helpers still recognise a live match and the te
     status: "scheduled",
     date: "2027-01-04T20:00:00.000Z"
   };
-  assert.equal(isLiveFixture(liveFixture), true);
+  assert.equal(isLiveFixture(liveFixture, now), true);
   assert.equal(isFixtureInLineupWindow(kickoffFixture, now), true);
-  assert.equal(isLiveFixture(idleFixture), false);
+  assert.equal(isLiveFixture(idleFixture, now), false);
   assert.equal(isFixtureInLineupWindow(idleFixture, now), false);
 });
 
