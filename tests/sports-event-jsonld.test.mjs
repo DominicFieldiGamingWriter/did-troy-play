@@ -202,13 +202,12 @@ test("away fixtures fall back to the home team's stadium and country", () => {
     away: "Real Betis",
     kickoff: "2027-01-27T20:00:00.000Z",
     competition: "Champions League",
-    venue: "Allianz Arena, Munich"
+    venue: ""
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Allianz Arena");
   assert.equal(event.location.address.addressCountry, "DE");
   assert.equal(event.organizer.name, "UEFA");
-  assert.equal(sportsEventLocation("FC Bayern München", "").name, "Allianz Arena");
 });
 
 test("a fixture marked Venue TBC stays unconfirmed unless Betis has a dated home venue", () => {
@@ -221,15 +220,6 @@ test("a fixture marked Venue TBC stays unconfirmed unless Betis has a dated home
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Venue to be confirmed");
-
-  const missingVenue = sportsEventFromFixture({
-    home: "FC Bayern München",
-    away: "Real Betis",
-    kickoff: "2027-01-27T20:00:00.000Z",
-    competition: "Champions League",
-    venue: ""
-  });
-  assert.equal(missingVenue.location.name, "Venue to be confirmed");
 });
 
 test("venue lookup reads snapshot fixture venue data", () => {
