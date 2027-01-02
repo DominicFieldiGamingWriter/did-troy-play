@@ -132,6 +132,19 @@ test("homepage fixtures with only a league id still resolve LaLiga and the home 
   assert.equal(event.description, "Real Betis play Deportivo Alavés in La Liga.");
 });
 
+test("a Spain/France placeholder uses a confirmed-venue fallback instead of a guessed country", () => {
+  const event = sportsEventFromFixture({
+    home: "Spain/France",
+    away: "Ireland",
+    kickoff: "2027-11-12T19:45:00.000Z",
+    competition: "Republic of Ireland · UEFA Euro 2028 qualifying",
+    venue: "Venue TBC"
+  });
+  assertSportsEvent(event);
+  assert.equal(event.location.name, "Venue to be confirmed");
+  assert.equal(event.location.address.addressCountry, "EU");
+});
+
 test("away fixtures fall back to the home team's stadium and country", () => {
   const event = sportsEventFromFixture({
     home: "FC Bayern München",

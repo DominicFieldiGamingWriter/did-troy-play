@@ -72,7 +72,7 @@ const HOME_STADIUMS: Record<string, { name: string; locality: string; country: s
   "levante ud": { name: "Estadio Ciudad de Valencia", locality: "Valencia", country: "ES" },
   armenia: { name: "Vazgen Sargsyan Republican Stadium", locality: "Yerevan", country: "AM" },
   "north macedonia": { name: "Toše Proeski Arena", locality: "Skopje", country: "MK" },
-  "spain/france": { name: "Venue to be confirmed", locality: "TBC", country: "EU" },
+  "spain france": { name: "Venue to be confirmed", locality: "TBC", country: "EU" },
   "athletic club": { name: "San Mamés", locality: "Bilbao", country: "ES" },
   "atletico madrid": { name: "Riyadh Air Metropolitano", locality: "Madrid", country: "ES" },
   "real sociedad": { name: "Reale Arena", locality: "San Sebastián", country: "ES" },
