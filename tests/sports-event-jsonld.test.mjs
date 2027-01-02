@@ -115,7 +115,35 @@ test("upcoming fixture SportsEvent JSON-LD stays scheduled and uses the listed v
   assert.equal(event.startDate, "2027-01-04T20:00:00+00:00");
   assert.equal(event.eventStatus, "https://schema.org/EventScheduled");
   assert.equal(event.location.address.addressLocality, "Seville");
+  assert.equal(event.organizer.name, "LaLiga");
   assert.equal(event.description, "Real Betis play Deportivo Alavés in La Liga.");
+});
+
+test("homepage fixtures with only a league id still resolve LaLiga and the home stadium", () => {
+  const event = sportsEventFromFixture({
+    home: { name: "Real Betis" },
+    away: { name: "Deportivo Alavés" },
+    date: "2027-01-04T20:00:00.000Z",
+    league_id: 3
+  }, { url: "https://didtroyplay.com/" });
+  assertSportsEvent(event);
+  assert.equal(event.organizer.name, "LaLiga");
+  assert.equal(event.location.name, "Estadio Benito Villamarín");
+  assert.equal(event.description, "Real Betis play Deportivo Alavés in La Liga.");
+});
+
+test("away fixtures fall back to the home team's stadium and country", () => {
+  const event = sportsEventFromFixture({
+    home: "FC Bayern München",
+    away: "Real Betis",
+    kickoff: "2027-01-27T20:00:00.000Z",
+    competition: "Champions League",
+    venue: "Venue TBC"
+  });
+  assertSportsEvent(event);
+  assert.equal(event.location.name, "Allianz Arena");
+  assert.equal(event.location.address.addressCountry, "DE");
+  assert.equal(event.organizer.name, "UEFA");
 });
 
 test("venue lookup reads snapshot fixture venue data", () => {

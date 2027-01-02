@@ -1,5 +1,5 @@
 import { TROY_PLAYER_NAME, TROY_SITE_NAME, absoluteUrl, getTroySiteUrl } from "./seo.ts";
-import { competitionName, scoreLabel, type MatchRecord } from "./match-record.ts";
+import { competitionName, leagueIdOf, scoreLabel, type MatchRecord } from "./match-record.ts";
 import { overrideForFixture } from "./fixture-overrides.ts";
 
 export function troyPersonJsonLd() {
@@ -58,6 +58,21 @@ export type SportsEventSource = {
 const HOME_STADIUMS: Record<string, { name: string; locality: string; country: string }> = {
   "real betis": { name: "Estadio Benito Villamarín", locality: "Seville", country: "ES" },
   "deportivo alaves": { name: "Estadio de Mendizorroza", locality: "Vitoria-Gasteiz", country: "ES" },
+  "cd castellon": { name: "Nou Castalia", locality: "Castellón", country: "ES" },
+  espanyol: { name: "RCDE Stadium", locality: "Barcelona", country: "ES" },
+  "deportivo de a coruna": { name: "Estadio Riazor", locality: "A Coruña", country: "ES" },
+  arsenal: { name: "Emirates Stadium", locality: "London", country: "GB" },
+  "real madrid": { name: "Santiago Bernabéu", locality: "Madrid", country: "ES" },
+  "fc bayern munchen": { name: "Allianz Arena", locality: "Munich", country: "DE" },
+  elche: { name: "Estadio Manuel Martínez Valero", locality: "Elche", country: "ES" },
+  sevilla: { name: "Ramón Sánchez-Pizjuán", locality: "Seville", country: "ES" },
+  "malaga cf": { name: "La Rosaleda", locality: "Málaga", country: "ES" },
+  villarreal: { name: "Estadio de la Cerámica", locality: "Villarreal", country: "ES" },
+  "fc barcelona": { name: "Spotify Camp Nou", locality: "Barcelona", country: "ES" },
+  "levante ud": { name: "Estadio Ciudad de Valencia", locality: "Valencia", country: "ES" },
+  armenia: { name: "Vazgen Sargsyan Republican Stadium", locality: "Yerevan", country: "AM" },
+  "north macedonia": { name: "Toše Proeski Arena", locality: "Skopje", country: "MK" },
+  "spain/france": { name: "Venue to be confirmed", locality: "TBC", country: "EU" },
   "athletic club": { name: "San Mamés", locality: "Bilbao", country: "ES" },
   "atletico madrid": { name: "Riyadh Air Metropolitano", locality: "Madrid", country: "ES" },
   "real sociedad": { name: "Reale Arena", locality: "San Sebastián", country: "ES" },
@@ -98,7 +113,18 @@ const CITY_COUNTRIES: Record<string, string> = {
   "the hague": "NL",
   como: "IT",
   budapest: "HU",
-  belgrade: "RS"
+  belgrade: "RS",
+  castellon: "ES",
+  barcelona: "ES",
+  "a coruna": "ES",
+  london: "GB",
+  munich: "DE",
+  elche: "ES",
+  malaga: "ES",
+  villarreal: "ES",
+  valencia: "ES",
+  yerevan: "AM",
+  skopje: "MK"
 };
 
 function normaliseTeamKey(name: string): string {
@@ -151,12 +177,12 @@ export function sportsEventLocation(home: string, venue?: string | null) {
         ? {
             name: parsed.name,
             locality: parsed.locality || parsed.name,
-            country: parsed.country || (/ireland/i.test(home) ? "IE" : "ES")
+            country: parsed.country || HOME_STADIUMS[normaliseTeamKey(home)]?.country || (/ireland/i.test(home) ? "IE" : "ES")
           }
         : {
             name: `${home} home ground`,
             locality: home,
-            country: /ireland/i.test(home) ? "IE" : "ES"
+            country: HOME_STADIUMS[normaliseTeamKey(home)]?.country || (/ireland/i.test(home) ? "IE" : "ES")
           };
   if (!place?.name || !place.locality || !place.country) return null;
   return {
@@ -243,6 +269,16 @@ export function buildSportsEventJsonLd(source: SportsEventSource) {
   };
 }
 
+function fixtureCompetition(fixture: any): string {
+  if (typeof fixture?.competition === "string" && fixture.competition.trim()) return fixture.competition.trim();
+  const leagueId = leagueIdOf(fixture);
+  if (leagueId === 3) return "La Liga";
+  if (leagueId === 7) return "Champions League";
+  if (leagueId === 41) return "Copa del Rey";
+  if (leagueId === 64 || /nations league/i.test(competitionName(fixture))) return "UEFA Nations League";
+  return competitionName(fixture);
+}
+
 export function sportsEventFromFixture(fixture: any, options: {
   url?: string | null;
   eventStatus?: string | null;
@@ -255,7 +291,7 @@ export function sportsEventFromFixture(fixture: any, options: {
     home,
     away,
     kickoff: typeof kickoff === "string" ? kickoff : null,
-    competition: fixture?.competition ?? competitionName(fixture),
+    competition: fixtureCompetition(fixture),
     venue: fixture?.venue && typeof fixture.venue === "string" ? fixture.venue : fixtureVenueName(fixture),
     url: options.url,
     eventStatus: options.eventStatus ?? (fixture?.postponed ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled"),
