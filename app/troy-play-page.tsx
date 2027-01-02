@@ -118,6 +118,7 @@ function OddsButton({ label, price }: { label: string; price: string }) {
 
 
 import { isLiveFixture, isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
+import { jsonLdScript, sportsEventFromFixture } from "../lib/json-ld";
 
 export async function getTroyShareMetadata(): Promise<{
   title: string;
@@ -1304,6 +1305,18 @@ export default async function TroyPlayPage({ initialLanguage }: { initialLanguag
   return (
     <LanguageProvider initialLanguage={initialLanguage}>
     <main className={styles.root} lang={"en-GB"}>
+      {(() => {
+        const nextMatchEvent = next
+          ? sportsEventFromFixture({
+              ...next,
+              home: teamName(next, "home"),
+              away: teamName(next, "away")
+            }, { url: "https://didtroyplay.com/" })
+          : null;
+        return nextMatchEvent
+          ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(nextMatchEvent) }} />
+          : null;
+      })()}
       <div className={styles.shell}>
         <header className={styles.siteHeader}>
           <h1 className={styles.brandTitle}>DID <span>TROY</span> PLAY?</h1>

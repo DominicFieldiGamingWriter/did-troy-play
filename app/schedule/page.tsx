@@ -16,7 +16,7 @@ import {
   comingUpCopy,
   januarySpotlightActive
 } from "../../lib/schedule-copy";
-import { troyBreadcrumbJsonLd, troyFaqJsonLd } from "../../lib/json-ld";
+import { sportsEventFromFixture, troyBreadcrumbJsonLd, troyFaqJsonLd } from "../../lib/json-ld";
 import { troyPageMetadata } from "../../lib/page-metadata";
 import { TROY_SCHEDULE_OG_IMAGE, absoluteUrl } from "../../lib/seo";
 
@@ -89,7 +89,12 @@ export default async function SchedulePage() {
         {
           ...troyFaqJsonLd(faq),
           "@id": "https://didtroyplay.com/schedule#faq"
-        }
+        },
+        ...schedule.fixtures
+          .map((fixture) => sportsEventFromFixture(fixture, {
+            url: fixture.matchPath ? `https://didtroyplay.com${fixture.matchPath}` : "https://didtroyplay.com/schedule"
+          }))
+          .filter((event) => event !== null)
       ]}
     >
       <ScheduleLive>

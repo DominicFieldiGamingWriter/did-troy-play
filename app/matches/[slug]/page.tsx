@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import InnerPage from "../../inner-page";
 import styles from "../../seo-pages.module.css";
-import { getTroyMatchLookup, getTroyMatches } from "../../../lib/match-catalog";
+import { getTroyMatchLookup, getTroyMatches, getTroySnapshot } from "../../../lib/match-catalog";
 import { isIrelandSeniorTeam } from "../../../lib/match-eligibility";
 import { adjacentMatches, matchLinkLabel, matchPagePath, relatedMatches } from "../../../lib/match-navigation";
 import { buildMatchSummary, formatMatchDate, isIndexableMatch, scoreLabel } from "../../../lib/match-record";
-import { matchPageUrl, troyBreadcrumbJsonLd, troyPersonJsonLd, troySportsEventJsonLd } from "../../../lib/json-ld";
+import { matchPageUrl, troyBreadcrumbJsonLd, troyPersonJsonLd, troySportsEventJsonLd, venueForMatchId } from "../../../lib/json-ld";
 import { troyPageMetadata } from "../../../lib/page-metadata";
 
 export const revalidate = 90;
@@ -49,7 +49,7 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
   if (excludedClubFriendly) permanentRedirect("/matches");
   if (!isIndexableMatch(match)) notFound();
   const summary = buildMatchSummary(match, "Troy Parrott", "en");
-  const matches = await getTroyMatches();
+  const [matches, snapshot] = await Promise.all([getTroyMatches(), getTroySnapshot()]);
   const { previous, next } = adjacentMatches(matches, match.slug);
   const related = relatedMatches(matches, match, 3);
   const matchName = `${match.home} vs ${match.away}`;
@@ -58,7 +58,7 @@ export default async function MatchPage({ params }: { params: Promise<{ slug: st
     <InnerPage
       jsonLd={[
         troyPersonJsonLd(),
-        troySportsEventJsonLd(match, matchPageUrl(match.slug)),
+        troySportsEventJsonLd(match, matchPageUrl(match.slug), venueForMatchId(snapshot, match.id)),
         troyBreadcrumbJsonLd([
           { name: "Home", path: "/" },
           { name: "Matches", path: "/matches" },

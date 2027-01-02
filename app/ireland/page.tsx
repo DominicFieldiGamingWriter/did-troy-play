@@ -6,7 +6,7 @@ import IrelandLive from "./ireland-live";
 import { loadTroyIrelandPage, type IrelandMatchRow } from "../../lib/ireland";
 import { CROATIA_FIRST_LEG_ID, CROATIA_SECOND_LEG_ID } from "../../lib/ireland-copy";
 import { formatIrishClock, formatIrishLongDate, irishTimeZoneAbbrev } from "../../lib/irish-time";
-import { troyBreadcrumbJsonLd, troyFaqJsonLd, troyPersonJsonLd } from "../../lib/json-ld";
+import { sportsEventFromFixture, troyBreadcrumbJsonLd, troyFaqJsonLd, troyPersonJsonLd } from "../../lib/json-ld";
 import { troyPageMetadata } from "../../lib/page-metadata";
 import type { ScheduleFixtureView } from "../../lib/schedule";
 
@@ -112,7 +112,12 @@ export default async function IrelandPage() {
           name: "Troy Parrott: Republic of Ireland career, stats & next fixtures",
           inLanguage: "en-IE",
           mainEntity: (({ ["@context"]: _context, ...person }) => person)(troyPersonJsonLd())
-        }
+        },
+        ...ireland.fixtures
+          .map((fixture) => sportsEventFromFixture(fixture, {
+            url: fixture.matchPath ? `https://didtroyplay.com${fixture.matchPath}` : "https://didtroyplay.com/ireland"
+          }))
+          .filter((event) => event !== null)
       ]}
     >
       <IrelandLive>
