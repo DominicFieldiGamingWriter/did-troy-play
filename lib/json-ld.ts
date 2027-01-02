@@ -60,7 +60,9 @@ type Stadium = { name: string; locality: string; country?: string };
 
 const BETIS_VILLAMARIN: Stadium = { name: "Estadio Benito Villamarín", locality: "Seville", country: "ES" };
 const BETIS_LA_CARTUJA: Stadium = { name: "Estadio La Cartuja", locality: "Seville", country: "ES" };
-const BETIS_LA_CARTUJA_FROM_MS = Date.parse("2026-11-28T00:00:00.000Z");
+// Betis left the Villamarín after 23 May 2025 and has played home matches at La Cartuja since 2025-26.
+// The club still lists La Cartuja as its home while the Villamarín rebuild continues; the planned return is 2029-30.
+const BETIS_LA_CARTUJA_FROM_MS = Date.parse("2025-07-01T00:00:00.000Z");
 const MATCH_VENUE_OVERRIDES: Record<number, Stadium> = {
   643209: { name: "Estadio Municipal de Santo Domingo", locality: "Alcorcón", country: "ES" }
 };
