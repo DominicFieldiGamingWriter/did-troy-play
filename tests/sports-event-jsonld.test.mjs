@@ -51,9 +51,19 @@ test("SportsEvent location uses fixture venue data and falls back to the home st
     name: "Aviva Stadium",
     address: { "@type": "PostalAddress", addressLocality: "Dublin", addressCountry: "IE" }
   });
-  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2026-10-31T19:00:00Z"), {
+  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2025-05-23T19:00:00Z"), {
     "@type": "Place",
     name: "Estadio Benito Villamarín",
+    address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
+  });
+  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2026-08-21T19:00:00Z"), {
+    "@type": "Place",
+    name: "Estadio La Cartuja",
+    address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
+  });
+  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2026-10-31T19:00:00Z"), {
+    "@type": "Place",
+    name: "Estadio La Cartuja",
     address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
   });
   assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2027-01-04T20:00:00Z"), {
@@ -174,6 +184,24 @@ test("Ireland qualifier TBC venues stay unconfirmed in the markup", () => {
     assertSportsEvent(event);
     assert.equal(event.location.name, "Venue to be confirmed");
     assert.equal(event.location.address.addressCountry, undefined);
+  }
+});
+
+test("2026-27 Betis home matches use La Cartuja while the Villamarín stays closed", () => {
+  for (const kickoff of [
+    "2026-08-21T19:00:00Z",
+    "2026-09-04T19:00:00Z",
+    "2026-09-17T17:00:00Z",
+    "2026-10-11T17:00:00Z",
+    "2026-10-14T19:00:00Z",
+    "2026-10-17T19:00:00Z",
+    "2026-10-21T19:00:00Z",
+    "2026-10-31T17:30:00Z"
+  ]) {
+    const location = sportsEventLocation("Real Betis", "", kickoff);
+    assert.equal(location.name, "Estadio La Cartuja");
+    assert.equal(location.address.addressLocality, "Seville");
+    assert.equal(location.address.addressCountry, "ES");
   }
 });
 
