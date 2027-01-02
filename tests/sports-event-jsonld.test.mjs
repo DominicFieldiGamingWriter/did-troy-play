@@ -163,7 +163,9 @@ test("a Spain/France placeholder uses a confirmed-venue fallback instead of a gu
 test("Ireland qualifier TBC venues stay unconfirmed in the markup", () => {
   for (const fixture of [
     { home: "Armenia", away: "Ireland", kickoff: "2027-09-23T16:00:00.000Z", venue: "Venue TBC" },
-    { home: "North Macedonia", away: "Ireland", kickoff: "2027-10-03T18:45:00.000Z", venue: "Venue TBC" }
+    { home: "North Macedonia", away: "Ireland", kickoff: "2027-10-03T18:45:00.000Z", venue: "Venue TBC" },
+    { home: "Armenia", away: "Ireland", kickoff: "2027-09-23T16:00:00.000Z", venue: "" },
+    { home: "North Macedonia", away: "Ireland", kickoff: "2027-10-03T18:45:00.000Z", venue: "", venue_name: "" }
   ]) {
     const event = sportsEventFromFixture({
       ...fixture,
@@ -171,6 +173,7 @@ test("Ireland qualifier TBC venues stay unconfirmed in the markup", () => {
     });
     assertSportsEvent(event);
     assert.equal(event.location.name, "Venue to be confirmed");
+    assert.equal(event.location.address.addressCountry, undefined);
   }
 });
 
@@ -199,12 +202,13 @@ test("away fixtures fall back to the home team's stadium and country", () => {
     away: "Real Betis",
     kickoff: "2027-01-27T20:00:00.000Z",
     competition: "Champions League",
-    venue: ""
+    venue: "Allianz Arena, Munich"
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Allianz Arena");
   assert.equal(event.location.address.addressCountry, "DE");
   assert.equal(event.organizer.name, "UEFA");
+  assert.equal(sportsEventLocation("FC Bayern München", "").name, "Allianz Arena");
 });
 
 test("a fixture marked Venue TBC stays unconfirmed unless Betis has a dated home venue", () => {
@@ -217,6 +221,15 @@ test("a fixture marked Venue TBC stays unconfirmed unless Betis has a dated home
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Venue to be confirmed");
+
+  const missingVenue = sportsEventFromFixture({
+    home: "FC Bayern München",
+    away: "Real Betis",
+    kickoff: "2027-01-27T20:00:00.000Z",
+    competition: "Champions League",
+    venue: ""
+  });
+  assert.equal(missingVenue.location.name, "Venue to be confirmed");
 });
 
 test("venue lookup reads snapshot fixture venue data", () => {

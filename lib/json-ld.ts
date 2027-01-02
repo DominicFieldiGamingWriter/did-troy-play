@@ -331,12 +331,14 @@ export function sportsEventFromFixture(fixture: any, options: {
   const home = String(fixture?.home?.name ?? fixture?.home_team_name ?? fixture?.home ?? "").trim();
   const away = String(fixture?.away?.name ?? fixture?.away_team_name ?? fixture?.away ?? "").trim();
   const kickoff = fixture?.kickoff ?? fixture?.time?.kickoff_at ?? fixture?.kickoff_at ?? fixture?.date ?? null;
+  const listedVenue = fixture?.venue && typeof fixture.venue === "string" ? fixture.venue : fixtureVenueName(fixture);
   return buildSportsEventJsonLd({
     home,
     away,
     kickoff: typeof kickoff === "string" ? kickoff : null,
     competition: fixtureCompetition(fixture),
-    venue: fixture?.venue && typeof fixture.venue === "string" ? fixture.venue : fixtureVenueName(fixture),
+    // Schedule and Ireland pages render a missing venue as "Venue TBC".
+    venue: listedVenue.trim() ? listedVenue : "Venue TBC",
     matchId: Number(fixture?.id ?? fixture?.event_id) || null,
     url: options.url,
     eventStatus: options.eventStatus ?? (fixture?.postponed ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled"),
