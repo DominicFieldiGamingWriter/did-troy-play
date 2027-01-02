@@ -23,7 +23,11 @@ function assertSportsEvent(event) {
   assert.ok(event.location.name);
   assert.equal(event.location.address["@type"], "PostalAddress");
   assert.ok(event.location.address.addressLocality);
-  assert.ok(event.location.address.addressCountry);
+  if (event.location.name !== "Venue to be confirmed") {
+    assert.ok(event.location.address.addressCountry);
+  } else {
+    assert.equal(event.location.address.addressCountry, undefined);
+  }
   assert.equal(event.organizer["@type"], "Organization");
   assert.ok(event.organizer.name);
   assert.match(event.organizer.url, /^https:\/\//);
@@ -47,9 +51,19 @@ test("SportsEvent location uses fixture venue data and falls back to the home st
     name: "Aviva Stadium",
     address: { "@type": "PostalAddress", addressLocality: "Dublin", addressCountry: "IE" }
   });
-  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC"), {
+  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2026-10-31T19:00:00Z"), {
     "@type": "Place",
     name: "Estadio Benito Villamarín",
+    address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
+  });
+  assert.deepEqual(sportsEventLocation("Real Betis", "Venue TBC", "2027-01-04T20:00:00Z"), {
+    "@type": "Place",
+    name: "Estadio La Cartuja",
+    address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
+  });
+  assert.deepEqual(sportsEventLocation("Real Betis", "", "2026-11-28T19:00:00Z", 213656), {
+    "@type": "Place",
+    name: "Estadio La Cartuja",
     address: { "@type": "PostalAddress", addressLocality: "Seville", addressCountry: "ES" }
   });
   assert.deepEqual(sportsEventLocation("Deportivo Alavés", ""), {
@@ -109,11 +123,12 @@ test("upcoming fixture SportsEvent JSON-LD stays scheduled and uses the listed v
     away: "Deportivo Alavés",
     kickoff: "2027-01-04T20:00:00.000Z",
     competition: "La Liga",
-    venue: "Estadio Benito Villamarín, Seville"
+    venue: "Venue TBC"
   }, { url: "https://didtroyplay.com/" });
   assertSportsEvent(event);
   assert.equal(event.startDate, "2027-01-04T20:00:00+00:00");
   assert.equal(event.eventStatus, "https://schema.org/EventScheduled");
+  assert.equal(event.location.name, "Estadio La Cartuja");
   assert.equal(event.location.address.addressLocality, "Seville");
   assert.equal(event.organizer.name, "LaLiga");
   assert.equal(event.description, "Real Betis play Deportivo Alavés in La Liga.");
@@ -128,7 +143,7 @@ test("homepage fixtures with only a league id still resolve LaLiga and the home 
   }, { url: "https://didtroyplay.com/" });
   assertSportsEvent(event);
   assert.equal(event.organizer.name, "LaLiga");
-  assert.equal(event.location.name, "Estadio Benito Villamarín");
+  assert.equal(event.location.name, "Estadio La Cartuja");
   assert.equal(event.description, "Real Betis play Deportivo Alavés in La Liga.");
 });
 
@@ -142,7 +157,40 @@ test("a Spain/France placeholder uses a confirmed-venue fallback instead of a gu
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Venue to be confirmed");
-  assert.equal(event.location.address.addressCountry, "EU");
+  assert.equal(event.location.address.addressCountry, undefined);
+});
+
+test("Ireland qualifier TBC venues stay unconfirmed in the markup", () => {
+  for (const fixture of [
+    { home: "Armenia", away: "Ireland", kickoff: "2027-09-23T16:00:00.000Z", venue: "Venue TBC" },
+    { home: "North Macedonia", away: "Ireland", kickoff: "2027-10-03T18:45:00.000Z", venue: "Venue TBC" }
+  ]) {
+    const event = sportsEventFromFixture({
+      ...fixture,
+      competition: "Republic of Ireland · UEFA Euro 2028 qualifying"
+    });
+    assertSportsEvent(event);
+    assert.equal(event.location.name, "Venue to be confirmed");
+  }
+});
+
+test("completed away pages use the listed home stadiums and Navalcarnero override", () => {
+  const cases = [
+    ["Valencia", "Mestalla", "Valencia", "ES", 213529],
+    ["LOSC Lille", "Stade Pierre-Mauroy", "Villeneuve-d'Ascq", "FR", 601144],
+    ["Celta Vigo", "Balaídos", "Vigo", "ES", 213612],
+    ["Borussia Dortmund", "Signal Iduna Park", "Dortmund", "DE", 601070],
+    ["CDA Navalcarnero", "Estadio Municipal de Santo Domingo", "Alcorcón", "ES", 643209],
+    ["ŠK Slovan Bratislava", "Tehelné pole", "Bratislava", "SK", 601155]
+  ];
+  for (const [home, name, locality, country, id] of cases) {
+    const location = sportsEventLocation(home, "", "2026-11-12T18:00:00Z", id);
+    assert.equal(location.name, name);
+    assert.equal(location.address.addressLocality, locality);
+    assert.equal(location.address.addressCountry, country);
+  }
+  const unknown = sportsEventLocation("Unknown FC", "", "2026-11-12T18:00:00Z");
+  assert.equal(unknown.address.addressCountry, undefined);
 });
 
 test("away fixtures fall back to the home team's stadium and country", () => {
@@ -151,12 +199,24 @@ test("away fixtures fall back to the home team's stadium and country", () => {
     away: "Real Betis",
     kickoff: "2027-01-27T20:00:00.000Z",
     competition: "Champions League",
-    venue: "Venue TBC"
+    venue: ""
   });
   assertSportsEvent(event);
   assert.equal(event.location.name, "Allianz Arena");
   assert.equal(event.location.address.addressCountry, "DE");
   assert.equal(event.organizer.name, "UEFA");
+});
+
+test("a fixture marked Venue TBC stays unconfirmed unless Betis has a dated home venue", () => {
+  const event = sportsEventFromFixture({
+    home: "FC Bayern München",
+    away: "Real Betis",
+    kickoff: "2027-01-27T20:00:00.000Z",
+    competition: "Champions League",
+    venue: "Venue TBC"
+  });
+  assertSportsEvent(event);
+  assert.equal(event.location.name, "Venue to be confirmed");
 });
 
 test("venue lookup reads snapshot fixture venue data", () => {

@@ -50,13 +50,23 @@ export type SportsEventSource = {
   kickoff: string | null | undefined;
   competition?: string | null;
   venue?: string | null;
+  matchId?: number | null;
   url?: string | null;
   eventStatus?: string | null;
   description?: string | null;
 };
 
-const HOME_STADIUMS: Record<string, { name: string; locality: string; country: string }> = {
-  "real betis": { name: "Estadio Benito Villamarín", locality: "Seville", country: "ES" },
+type Stadium = { name: string; locality: string; country?: string };
+
+const BETIS_VILLAMARIN: Stadium = { name: "Estadio Benito Villamarín", locality: "Seville", country: "ES" };
+const BETIS_LA_CARTUJA: Stadium = { name: "Estadio La Cartuja", locality: "Seville", country: "ES" };
+const BETIS_LA_CARTUJA_FROM_MS = Date.parse("2026-11-28T00:00:00.000Z");
+const MATCH_VENUE_OVERRIDES: Record<number, Stadium> = {
+  643209: { name: "Estadio Municipal de Santo Domingo", locality: "Alcorcón", country: "ES" }
+};
+
+const HOME_STADIUMS: Record<string, Stadium> = {
+  "real betis": BETIS_VILLAMARIN,
   "deportivo alaves": { name: "Estadio de Mendizorroza", locality: "Vitoria-Gasteiz", country: "ES" },
   "cd castellon": { name: "Nou Castalia", locality: "Castellón", country: "ES" },
   espanyol: { name: "RCDE Stadium", locality: "Barcelona", country: "ES" },
@@ -72,7 +82,13 @@ const HOME_STADIUMS: Record<string, { name: string; locality: string; country: s
   "levante ud": { name: "Estadio Ciudad de Valencia", locality: "Valencia", country: "ES" },
   armenia: { name: "Vazgen Sargsyan Republican Stadium", locality: "Yerevan", country: "AM" },
   "north macedonia": { name: "Toše Proeski Arena", locality: "Skopje", country: "MK" },
-  "spain france": { name: "Venue to be confirmed", locality: "TBC", country: "EU" },
+  "spain france": { name: "Venue to be confirmed", locality: "TBC" },
+  valencia: { name: "Mestalla", locality: "Valencia", country: "ES" },
+  "losc lille": { name: "Stade Pierre-Mauroy", locality: "Villeneuve-d'Ascq", country: "FR" },
+  "celta vigo": { name: "Balaídos", locality: "Vigo", country: "ES" },
+  "borussia dortmund": { name: "Signal Iduna Park", locality: "Dortmund", country: "DE" },
+  "cda navalcarnero": { name: "Estadio Municipal de Santo Domingo", locality: "Alcorcón", country: "ES" },
+  "sk slovan bratislava": { name: "Tehelné pole", locality: "Bratislava", country: "SK" },
   "athletic club": { name: "San Mamés", locality: "Bilbao", country: "ES" },
   "atletico madrid": { name: "Riyadh Air Metropolitano", locality: "Madrid", country: "ES" },
   "real sociedad": { name: "Reale Arena", locality: "San Sebastián", country: "ES" },
@@ -124,7 +140,12 @@ const CITY_COUNTRIES: Record<string, string> = {
   villarreal: "ES",
   valencia: "ES",
   yerevan: "AM",
-  skopje: "MK"
+  skopje: "MK",
+  "villeneuve d ascq": "FR",
+  vigo: "ES",
+  dortmund: "DE",
+  alcorcon: "ES",
+  bratislava: "SK"
 };
 
 function normaliseTeamKey(name: string): string {
@@ -151,20 +172,51 @@ export function fixtureVenueName(fixture: any): string {
   return overrideForFixture(fixture)?.venue ?? "";
 }
 
-function parseVenue(venue: string): { name: string; locality: string; country: string } | null {
+function isVenueTbc(venue: string | null | undefined): boolean {
+  return /^venue tbc$/i.test(String(venue ?? "").trim());
+}
+
+function parseVenue(venue: string): Stadium | null {
   const trimmed = venue.trim();
-  if (!trimmed || /^venue tbc$/i.test(trimmed)) return null;
+  if (!trimmed || isVenueTbc(trimmed)) return null;
   const parts = trimmed.split(",").map((part) => part.trim()).filter(Boolean);
   const name = parts[0] ?? trimmed;
   const locality = parts[1] ?? "";
   const country = CITY_COUNTRIES[normaliseTeamKey(locality)] ?? "";
-  if (!locality || !country) return { name, locality, country };
   return { name, locality, country };
 }
 
-export function sportsEventLocation(home: string, venue?: string | null) {
+function betisHomeStadium(kickoff?: string | null): Stadium {
+  const kickoffMs = kickoff ? Date.parse(kickoff) : NaN;
+  if (Number.isFinite(kickoffMs) && kickoffMs < BETIS_LA_CARTUJA_FROM_MS) return BETIS_VILLAMARIN;
+  return BETIS_LA_CARTUJA;
+}
+
+function placeJsonLd(place: Stadium) {
+  return {
+    "@type": "Place",
+    name: place.name,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: place.locality || place.name,
+      ...(place.country ? { addressCountry: place.country } : {})
+    }
+  };
+}
+
+export function sportsEventLocation(home: string, venue?: string | null, kickoff?: string | null, matchId?: number | null) {
+  const override = matchId ? MATCH_VENUE_OVERRIDES[matchId] : null;
+  if (override) return placeJsonLd(override);
+
+  const homeKey = normaliseTeamKey(home);
+  if (homeKey === "real betis") return placeJsonLd(betisHomeStadium(kickoff));
+
+  if (isVenueTbc(venue) || homeKey === "spain france") {
+    return placeJsonLd({ name: "Venue to be confirmed", locality: "TBC" });
+  }
+
   const parsed = venue ? parseVenue(venue) : null;
-  const fallback = HOME_STADIUMS[normaliseTeamKey(home)] ?? null;
+  const fallback = HOME_STADIUMS[homeKey] ?? null;
   const place = parsed?.locality && parsed.country
     ? parsed
     : fallback
@@ -177,23 +229,14 @@ export function sportsEventLocation(home: string, venue?: string | null) {
         ? {
             name: parsed.name,
             locality: parsed.locality || parsed.name,
-            country: parsed.country || HOME_STADIUMS[normaliseTeamKey(home)]?.country || (/ireland/i.test(home) ? "IE" : "ES")
+            country: parsed.country
           }
         : {
             name: `${home} home ground`,
-            locality: home,
-            country: HOME_STADIUMS[normaliseTeamKey(home)]?.country || (/ireland/i.test(home) ? "IE" : "ES")
+            locality: home
           };
-  if (!place?.name || !place.locality || !place.country) return null;
-  return {
-    "@type": "Place",
-    name: place.name,
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: place.locality,
-      addressCountry: place.country
-    }
-  };
+  if (!place?.name) return null;
+  return placeJsonLd(place);
 }
 
 export function sportsEventOrganizer(competition: string, home: string, away: string) {
@@ -236,6 +279,7 @@ export function troySportsEventJsonLd(record: MatchRecord, pageUrl: string, venu
     kickoff: record.kickoff,
     competition: record.competition,
     venue,
+    matchId: record.id,
     url: pageUrl,
     eventStatus: "https://schema.org/EventCompleted",
     description: `${TROY_PLAYER_NAME} ${record.played ? "played" : "did not play"} in ${record.home} vs ${record.away}${score ? ` (${score})` : ""}.`
@@ -244,7 +288,7 @@ export function troySportsEventJsonLd(record: MatchRecord, pageUrl: string, venu
 
 export function buildSportsEventJsonLd(source: SportsEventSource) {
   const startDate = sportsEventStartDate(source.kickoff);
-  const location = sportsEventLocation(source.home, source.venue);
+  const location = sportsEventLocation(source.home, source.venue, source.kickoff, source.matchId);
   if (!source.home || !source.away || !startDate || !location) return null;
   const competition = source.competition?.trim() ?? "";
   return {
@@ -293,6 +337,7 @@ export function sportsEventFromFixture(fixture: any, options: {
     kickoff: typeof kickoff === "string" ? kickoff : null,
     competition: fixtureCompetition(fixture),
     venue: fixture?.venue && typeof fixture.venue === "string" ? fixture.venue : fixtureVenueName(fixture),
+    matchId: Number(fixture?.id ?? fixture?.event_id) || null,
     url: options.url,
     eventStatus: options.eventStatus ?? (fixture?.postponed ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled"),
     description: options.description
